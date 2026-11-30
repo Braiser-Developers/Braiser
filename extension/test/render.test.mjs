@@ -148,3 +148,26 @@ test('D-0017 compactions keep visible information: metadata, page alias, repeate
   assert.ok(plain.includes('ctx_ver=Z39.88-2004'), 'metadata is only dropped by the compaction');
   assert.ok(plain.includes('- rowgroup:'));
 });
+
+test('unnamed actionable elements get a hint from the words in their id and class names (D-0027)', () => {
+  assert.equal(render.hintWords(['udassspx0469wulwmq', '_addCart_9y3st_23']), 'addCart');
+  assert.equal(render.hintWords(['add-to-cart', 'newcomer-add-cart']), 'add-to-cart newcomer-add-cart');
+  assert.equal(render.hintWords(['', 'J_btn step1 col-6 x 23 a-b']), 'btn step1 col');
+  assert.equal(render.hintWords(['a b c d e f g h'.split(' ').map(letter => `word${letter}x`).join(' ')]), 'wordax wordbx wordcx worddx wordex');
+
+  const tree = root([
+    node('button', '', [], { pointer: true, hint: 'addCart' }),
+    node('generic', '', [node('img', '', [])], { pointer: true, hint: 'add-to-cart' }),
+    node('button', 'Buy', [], { pointer: true, hint: 'buy-btn' }),
+    node('paragraph', '', ['Close', node('button', '', [], { pointer: true, hint: 'icon-close' })]),
+    node('generic', '', [], { pointer: true, hint: '' })
+  ]);
+  const withHints = { ...hooks(), hint: n => n.hint };
+  assert.equal(render.renderAriaTree(tree, withHints), [
+    '- button [E1] hint="addCart"',
+    '- generic [E2] hint="add-to-cart"',
+    '- button "Buy" [E3]',
+    '- paragraph: Close [](E4 button hint="icon-close")',
+    '- generic [E5]'
+  ].join('\n'));
+});

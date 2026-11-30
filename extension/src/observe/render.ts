@@ -13,6 +13,8 @@ export interface RenderHooks {
   elementId(node: AriaNode): string;
   /** Name of an iframe and the placeholder line that the background replaces with its snapshot. */
   frame(node: AriaNode): { name?: string; token?: string };
+  /** D-0027: for an actionable node without name or text, the words of its id and class names. */
+  hint?(node: AriaNode): string;
 }
 
 export interface RenderOptions {
@@ -32,6 +34,28 @@ export function frameTokenFor(frameId: number): string {
 }
 
 export const FRAME_TOKEN_PATTERN = /^(\s*)\{\{braiser-frame:(\d+)\}\}$/gm;
+
+// D-0027: a segment is a word when it is letters, optionally followed by digits (step1, top10).
+// Pure numbers (23) and letters mixed with digits (9y3st, udassspx0469wulwmq) are hashes and indexes.
+const HINT_WORD = /^[A-Za-z]{2,}\d*$/;
+const MAX_HINT_WORDS = 5;
+
+/** The readable words of id and class names, e.g. "_addCart_9y3st_23" gives "addCart". */
+export function hintWords(names: string[]): string {
+  const words: string[] = [];
+  for (const name of names.flatMap(value => value.split(/\s+/))) {
+    const word = name.split(/[_-]+/).filter(segment => HINT_WORD.test(segment)).join("-");
+    if (word.length >= 3 && !words.includes(word)) words.push(word);
+    if (words.length === MAX_HINT_WORDS) break;
+  }
+  return words.join(" ");
+}
+
+function hintFor(node: AriaNode, id: string | undefined, ctx: Context): string {
+  if (!id || !ctx.hooks.hint || nodeText(node)) return "";
+  const hint = ctx.hooks.hint(node);
+  return hint ? ` hint=${quote(hint)}` : "";
+}
 
 function hasPointerCursor(node: AriaNode): boolean {
   return node.box?.cursor === "pointer";
@@ -232,7 +256,7 @@ function renderInlineChild(child: AriaNode, insidePointerTarget: boolean, ctx: C
     const id = ctx.hooks.elementId(child);
     const url = child.props.url !== undefined ? ` ${formatUrl(child.props.url, id, ctx)}` : "";
     const role = child.role === "link" ? "" : ` ${child.role}`;
-    return `[${nodeText(child)}](${id}${role}${url})`;
+    return `[${nodeText(child)}](${id}${role}${hintFor(child, id, ctx)}${url})`;
   }
   if (child.role === "img") return child.name ? `[img ${quote(child.name)}]` : "";
   if (isLeaf(child)) return child.name || leafText(child);
@@ -280,6 +304,7 @@ function renderNode(node: AriaNode, depth: number, insidePointerTarget: boolean,
   header += states(node);
   if (id) header += ` [${id}]`;
   if (node.props.placeholder !== undefined) header += ` placeholder=${quote(node.props.placeholder)}`;
+  header += hintFor(node, id, ctx);
   // The URL always ends the line so that a following ":" or text cannot be read as part of it.
   const url = node.props.url !== undefined ? ` → ${formatUrl(node.props.url, id, ctx)}` : "";
 
@@ -294,7 +319,9 @@ function renderNode(node: AriaNode, depth: number, insidePointerTarget: boolean,
   }
   if (canInline({ ...node, children }, childPointer, ctx)) {
     const parts = children.map(child => typeof child === "string" ? child : renderInlineChild(child, childPointer, ctx));
-    ctx.lines.push(`${header}: ${joinInline(parts).replace(/\s+/g, " ")}${url}`);
+    const inline = joinInline(parts).replace(/\s+/g, " ");
+    // An image without a name renders as nothing; do not leave a dangling ": ".
+    ctx.lines.push(inline ? `${header}: ${inline}${url}` : `${header}${url}`);
     return;
   }
   ctx.lines.push(`${header}:${url}`);

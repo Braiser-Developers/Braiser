@@ -51,6 +51,12 @@ const pages = {
     <div id="later" style="cursor:pointer;width:200px;height:40px" onclick="setTimeout(() => window.open('next.html?later'), 100)">Delayed popup LATER-42</div>
     <a href="/docs" target="_blank">Open docs in a new tab</a>
   </body></html>`,
+  '/icons.html': `<!doctype html><html><head><title>Icons</title></head><body>
+    <button id="udassspx0469wulwmq" class="_addCart_9y3st_23" style="width:20px;height:20px"></button>
+    <div id="add-to-cart" class="newcomer-add-cart" style="cursor:pointer"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="20" height="20"></div>
+    <button style="width:20px;height:20px"><i class="iconfont icon-close"></i></button>
+    <button class="btn-primary">Buy now</button>
+  </body></html>`,
   '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
@@ -267,4 +273,14 @@ test('open_tab without any Braised tab creates one instead of failing (D-0025)',
   const list = await bridge.request('browser.list_tabs');
   assert.equal(list.tabs.length, 1);
   assert.equal(list.focusedTabId, opened.tabId);
+});
+
+test('unnamed buttons get a hint from their own and inner id and class names (D-0027)', async t => {
+  const { bridge, origin } = await setup(t);
+  const { text } = await openAndObserve(bridge, `${origin}/icons.html`, 'Buy now');
+  t.diagnostic(`\n${text}`);
+  assert.match(text, /button \[E\d+\] hint="addCart"/);
+  assert.match(text, /generic \[E\d+\] hint="add-to-cart newcomer-add-cart"/);
+  assert.match(text, /button \[E\d+\] hint="iconfont icon-close"/);
+  assert.match(text, /button "Buy now" \[E\d+\]$/m, 'named elements get no hint');
 });

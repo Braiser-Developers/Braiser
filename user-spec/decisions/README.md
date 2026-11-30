@@ -94,3 +94,4 @@
 | [D-0024](0024-click-with-user-gesture.md) | 修复点击打不开新标签页：点击通过 CDP 带用户手势执行 | 部分被取代（→ [D-0026](0026-open-new-tabs-from-clicks-in-background.md)） |
 | [D-0025](0025-open-tab-creates-when-none.md) | 没有 Braised 标签页时，open_tab 自动新建一个 | 有效 |
 | [D-0026](0026-open-new-tabs-from-clicks-in-background.md) | 点击要打开的新标签页由扩展在后台打开 | 有效 |
+| [D-0027](0027-hint-for-unnamed-elements.md) | 没有名字的可操作元素，用 id 和 class 里的单词给一个提示 | 有效 |

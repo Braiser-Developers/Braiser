@@ -2,7 +2,7 @@
 import { generateAriaTree } from "../vendor/playwright/injected/ariaSnapshot";
 import type { AriaNode } from "../vendor/playwright/isomorphic/ariaSnapshot";
 import { resolveChildFrameIds } from "./frames";
-import { collectActionable, frameTokenFor, renderAriaTree } from "./render";
+import { collectActionable, frameTokenFor, hintWords, renderAriaTree } from "./render";
 
 export interface FrameSnapshot {
   text: string;
@@ -44,6 +44,13 @@ export async function buildFrameSnapshot(idPrefix: string): Promise<FrameSnapsho
         name: element?.getAttribute("title") || element?.getAttribute("aria-label") || undefined,
         token: frameId === undefined ? undefined : frameTokenFor(frameId)
       };
+    },
+    // D-0027: icon buttons often carry their meaning on an inner <i class="icon-close">, so look inside too.
+    hint(node) {
+      const element = elementOf(node);
+      if (!element) return "";
+      const elements = [element, ...Array.from(element.querySelectorAll("*")).slice(0, 20)];
+      return hintWords(elements.flatMap(each => [each.id, each.getAttribute("class") ?? ""]));
     }
   }, { pageUrl: location.href, aliasPagePath: window.top === window });
 
