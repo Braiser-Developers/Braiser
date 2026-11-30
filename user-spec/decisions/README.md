@@ -83,7 +83,7 @@
 | [D-0013](0013-playwright-recognition-layer.md) | 页面识别照搬 Playwright，输出格式自己做 | 有效 |
 | [D-0014](0014-lean-action-result.md) | 动作后只返回成败和大的变化 | 有效 |
 | [D-0015](0015-extension-bundling-and-e2e.md) | 用 esbuild 打包扩展，用 Playwright 驱动的 Chromium 做端到端测试 | 有效 |
-| [D-0016](0016-observe-output-format.md) | observe 的输出格式与 iframe 拼接 | 有效 |
+| [D-0016](0016-observe-output-format.md) | observe 的输出格式与 iframe 拼接 | 部分被取代（→ [D-0029](0029-truncate-long-urls.md)） |
 | [D-0017](0017-lossless-snapshot-compaction.md) | 不丢可见信息的快照压缩 | 有效 |
 | [D-0018](0018-remote-tunnel-switch.md) | 远程隧道改为开关，由 daemon 维持 | 有效 |
 | [D-0019](0019-background-tab-new-group.md) | 修复新建 Braised 标签组时后台标签页跳到前台 | 有效 |
@@ -96,3 +96,4 @@
 | [D-0026](0026-open-new-tabs-from-clicks-in-background.md) | 点击要打开的新标签页由扩展在后台打开 | 有效 |
 | [D-0027](0027-hint-for-unnamed-elements.md) | 没有名字的可操作元素，用 id 和 class 里的单词给一个提示 | 有效 |
 | [D-0028](0028-join-text-pieces-on-one-line.md) | 页面上排在一行的文字碎片写成一行 | 有效 |
+| [D-0029](0029-truncate-long-urls.md) | 超过 200 字符的网址截短显示 | 有效 |

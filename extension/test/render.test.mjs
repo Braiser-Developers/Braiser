@@ -200,3 +200,23 @@ test('text pieces laid out on one line are written as one line (D-0028)', () => 
   assert.equal(calls.length, 3, 'a row with an actionable element is not asked about');
   assert.equal(render.renderAriaTree(tree, { ...hooks(), joinRow }, { disable: { pieces: true } }).split('\n')[0], '- generic:');
 });
+
+test('URLs longer than 200 characters keep the domain, path and the start of the query (D-0029)', () => {
+  const seller = '%25E4%25BA%25BA%25E6%25B0%2591'.repeat(20);
+  const chat = `https://chat.jd.com/index.action?entry=jd_search&pid=10581114&score=5&evaluationRate=99&commentNum=200%25E4%25B8%2587%252B&seller=${seller}`;
+  const shown = render.truncateUrl(chat);
+  assert.equal(shown, `https://chat.jd.com/index.action?entry=jd_search&pid=10581114&score=5&evaluationRate=99&commentNum=200%25E4%25B8%2587%252B…(+${chat.length - shown.indexOf('…')})`);
+  assert.equal(render.truncateUrl('https://example.com/a?b=c'), 'https://example.com/a?b=c');
+  assert.match(render.truncateUrl(`https://example.com/${'x'.repeat(300)}`), /^https:\/\/example\.com\/x{180}…\(\+120\)$/);
+  assert.match(render.truncateUrl(`https://e.com/?q=${'%E4%B8%AD'.repeat(40)}`), /^https:\/\/e\.com\/\?q=(?:%E4%B8%AD)+…\(\+\d+\)$/, 'not cut inside an escape');
+  assert.match(render.truncateUrl(`https://e.com/?q=${'a'.repeat(2000)}`), /…\(\+1\.9k\)$/);
+
+  const tree = root([
+    node('link', 'Chat', [], { pointer: true, props: { url: chat } }),
+    node('link', 'Chat again', [], { pointer: true, props: { url: chat } })
+  ]);
+  const text = render.renderAriaTree(tree, hooks(), { pageUrl: 'https://search.jd.com/Search' });
+  assert.equal(text.split('\n')[1], '- link "Chat again" [E2] → =E1', 'the repeat still refers to the first one');
+  assert.ok(text.split('\n')[0].includes('…(+'));
+  assert.ok(render.renderAriaTree(tree, hooks(), { disable: { longUrls: true } }).includes(seller));
+});

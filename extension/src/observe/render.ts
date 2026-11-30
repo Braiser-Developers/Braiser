@@ -32,7 +32,7 @@ export interface RenderOptions {
 }
 
 /** D-0017: ways of saving tokens without dropping what a person sees on the page. */
-export type Compaction = "metadata" | "alias" | "dedupe" | "rows" | "wrappers" | "pieces";
+export type Compaction = "metadata" | "alias" | "dedupe" | "rows" | "wrappers" | "pieces" | "longUrls";
 
 export function frameTokenFor(frameId: number): string {
   return `{{braiser-frame:${frameId}}}`;
@@ -250,8 +250,35 @@ interface Context {
   urlOwners: Map<string, string>;
 }
 
+// D-0029: URLs nobody sees on the page can still take half a snapshot (JD's chat links repeat the
+// product and shop names, encoded twice). Beyond this length only the domain, path and the start of
+// the query are shown; clicking the element gives the full URL in the action result.
+const LONG_URL = 200;
+const KEPT_QUERY = 100;
+
+export function truncateUrl(url: string): string {
+  if (url.length <= LONG_URL) return url;
+  const query = url.indexOf("?");
+  let cut = query >= 0 ? query + 1 + KEPT_QUERY : LONG_URL;
+  if (cut >= url.length) return url;
+  // Prefer ending after a whole parameter, and never inside a %XX escape.
+  const lastParameter = query >= 0 ? url.lastIndexOf("&", cut) : -1;
+  if (lastParameter > query + 1) cut = lastParameter;
+  const escape = url.lastIndexOf("%", cut - 1);
+  if (escape >= 0 && cut - escape < 3) cut = escape;
+  // Nor between the bytes of one character: a continuation byte (%80-%BF) does not start one.
+  while (cut >= 3 && /^%[89AB][0-9A-F]/i.test(url.slice(cut, cut + 3)) && url[cut - 3] === "%") cut -= 3;
+  const omitted = url.length - cut;
+  return `${url.slice(0, cut)}…(+${omitted >= 1000 ? `${(omitted / 1000).toFixed(1)}k` : omitted})`;
+}
+
 // D-0017: "~" stands for the page's own path; a long URL already shown is written as "=E12".
 function formatUrl(raw: string, ownerId: string | undefined, ctx: Context): string {
+  const shown = formatFullUrl(raw, ownerId, ctx);
+  return ctx.disable.longUrls ? shown : truncateUrl(shown);
+}
+
+function formatFullUrl(raw: string, ownerId: string | undefined, ctx: Context): string {
   let url = shortUrl(raw, ctx.options.pageUrl);
   const base = ctx.pagePath;
   if (base && (url === base || url.startsWith(`${base}/`) || url.startsWith(`${base}?`))) {
