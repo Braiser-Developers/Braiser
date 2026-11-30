@@ -63,6 +63,10 @@ function handleContentRequest(message: ContentRequest): unknown {
       return inventory(message.payload as { snapshotId?: string } | undefined);
     case "browser.act":
       return actOnElement(message.payload as BrowserActInput);
+    case "browser.act_check": {
+      const checked = checkActTarget(message.payload as BrowserActInput);
+      return checked instanceof Element ? { ok: true } : checked;
+    }
     default:
       throw new Error("Unsupported content request");
   }
@@ -99,6 +103,18 @@ function inventory(input: { snapshotId?: string } | undefined): ContentInventory
 // ---------------------------------------------------------------------------
 
 function actOnElement(input: BrowserActInput): ContentActResult {
+  const checked = checkActTarget(input);
+  if (!(checked instanceof Element)) return checked;
+  try {
+    executeAction(checked, input);
+    return { ok: true };
+  } catch (error) {
+    return failure("execution_failed", error instanceof Error ? error.message : String(error));
+  }
+}
+
+// D-0024: the background clicks through CDP, but the same checks still run here first.
+function checkActTarget(input: BrowserActInput): Element | ContentActResult {
   if (!input || !input.snapshotId || !input.elementId || !input.action) {
     throw new Error("browser.act requires snapshotId, elementId, and action");
   }
@@ -115,12 +131,7 @@ function actOnElement(input: BrowserActInput): ContentActResult {
   if (element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true") {
     return failure("element_disabled", `Element ${input.elementId} is disabled.`);
   }
-  try {
-    executeAction(element, input);
-    return { ok: true };
-  } catch (error) {
-    return failure("execution_failed", error instanceof Error ? error.message : String(error));
-  }
+  return element;
 }
 
 function executeAction(element: Element, input: BrowserActInput): void {

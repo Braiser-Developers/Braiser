@@ -145,7 +145,8 @@ export type ContentRequest =
   | { type: "page.extract_readable_text"; payload?: undefined }
   | { type: "browser.observe"; payload: ContentObserveInput }
   | { type: "browser.inventory"; payload: { snapshotId?: string } }
-  | { type: "browser.act"; payload: BrowserActInput };
+  | { type: "browser.act"; payload: BrowserActInput }
+  | { type: "browser.act_check"; payload: BrowserActInput };
 
 export type BrowserActAction =
   | "click"

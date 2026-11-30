@@ -45,6 +45,10 @@ const pages = {
     <button onclick="this.textContent='Frame clicked'">Frame button</button></body></html>`,
   '/next.html': '<!doctype html><html><head><title>Next page</title></head><body><h1>Next</h1></body></html>',
   '/docs': '<!doctype html><html><body>docs</body></html>',
+  '/cards.html': `<!doctype html><html><head><title>Cards</title></head><body>
+    <div id="card" style="cursor:pointer;width:200px;height:80px" onclick="window.open('/next.html', '_blank')">Product card CARD-42</div>
+    <a href="/docs" target="_blank">Open docs in a new tab</a>
+  </body></html>`,
   '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
@@ -81,6 +85,8 @@ async function setup(t) {
 
   const context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
     channel: 'chromium', headless: true,
+    // D-0024: Playwright turns the popup blocker off by default; keep it on, as in the author's Chrome.
+    ignoreDefaultArgs: ['--disable-popup-blocking'],
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
   });
   // Chrome keeps writing to its profile until it exits, so remove the directory afterwards.
@@ -220,4 +226,35 @@ test('open_tab and create_tab return after the new page has loaded, so the next 
   assert.equal(created.loading, false);
   const snapshot = await bridge.request('browser.observe');
   assert.ok(snapshot.text.includes('SLOW-42'), snapshot.text);
+});
+
+test('clicks carry user activation, so what they open in a new tab is not blocked (D-0024)', async t => {
+  const { bridge, origin } = await setup(t);
+  const snapshot = await openAndObserve(bridge, `${origin}/cards.html`, 'CARD-42');
+  const text = snapshot.text;
+  const click = elementId => bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId, action: 'click' });
+
+  const card = await click(idOf(text, /\[(E\d+)\]: Product card CARD-42/));
+  t.diagnostic(`card click: ${JSON.stringify(card)}`);
+  assert.equal(card.ok, true);
+  assert.equal(card.changes.newTabs?.length, 1, 'window.open from the click handler opened a tab');
+  assert.equal(card.changes.newTabs[0].url, `${origin}/next.html`);
+
+  const link = await click(idOf(text, /(?:link "Open docs in a new tab" \[|\[Open docs in a new tab\]\()(E\d+)/));
+  t.diagnostic(`link click: ${JSON.stringify(link)}`);
+  assert.equal(link.ok, true);
+  assert.equal(link.changes.newTabs?.length, 1, 'a target=_blank link opened a tab');
+  assert.equal(link.changes.newTabs[0].url, `${origin}/docs`);
+});
+
+
+test('a tab opened by a click in a background tab does not take over the author\'s view (D-0024)', async t => {
+  const { bridge, origin } = await setup(t);
+  await bridge.request('browser.create_tab', { url: `${origin}/cards.html`, active: false });
+  const snapshot = await bridge.request('browser.observe');
+  assert.ok(snapshot.text.includes('CARD-42'), snapshot.text);
+  const clicked = await bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId: idOf(snapshot.text, /\[(E\d+)\]: Product card CARD-42/), action: 'click' });
+  assert.equal(clicked.changes.newTabs?.length, 1);
+  const tabs = (await bridge.request('browser.list_tabs')).tabs;
+  assert.deepEqual(tabs.filter(tab => tab.active), [], 'no Braised tab came to the front');
 });
