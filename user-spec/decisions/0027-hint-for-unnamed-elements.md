@@ -43,3 +43,7 @@
 - 原因：这种元素按"一行写完"的规则渲染，图片没有名字时行内内容是空的，但仍然加了 `: `。
 - 为什么原来的做法会出 bug：行内内容可能为空，拼接前要判断。
 - 怎么验证修好了：单元测试 `unnamed actionable elements get a hint from the words in their id and class names (D-0027)` 断言这种元素渲染成 `- generic [E2] hint="add-to-cart"`，没有结尾的 `: `；端到端测试 `unnamed buttons get a hint from their own and inner id and class names (D-0027)` 在真实页面里检查京东那两种按钮和一个 `<i class="iconfont icon-close">` 图标按钮的提示。
+
+## 实测
+
+- 2026-11-30 作者的 Chrome，京东搜索页（v0.2.5）：65 个元素带提示，其中 30 个商品卡片的加购按钮是 `button [E53] hint="addCart"`，30 个客服图标是 `hint="newIcon customer-service-icon"`；提示一共约 2k 字符。最长的一个是搜索栏的开关，5 个词都以 `jd-pc-search-bar-react-` 开头，是噪声。
