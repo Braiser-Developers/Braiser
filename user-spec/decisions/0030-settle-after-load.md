@@ -31,3 +31,7 @@
 - 原因：返回时只等到 `complete`，页面在 `complete` 之后才用脚本设置真正的标题。
 - 为什么原来的做法会出 bug：`complete` 只说明文档和资源加载完了，不说明页面已经停在最终状态；读标题、网址不能紧跟着 `complete`。
 - 怎么验证修好了：端到端测试 `open_tab and create_tab return the title and URL a page settles on right after loading (D-0030)` 打开一个加载完 30 毫秒后改标题的页面，断言返回新标题；再打开一个加载完 100 毫秒后 `location.replace` 到别的页面的页面，断言返回跳转后的网址和标题。去掉等待后第一条断言失败（返回 `Generic shop title`，2026-11-30 实测）。
+
+## 实测
+
+- 2026-11-30 作者的 Chrome（v0.2.7）：`create_tab` 打开 `item.jd.com/30441059.html`，1.77 秒返回，网址 `e.jd.com/30441059.html?ebook=1`，标题"我与地坛【行情 报价 价格 评测】-京东"，`loading: false`。
