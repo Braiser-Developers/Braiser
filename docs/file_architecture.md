@@ -45,9 +45,10 @@ Bridge 页面保持 WebSocket，避免 MV3 service worker 休眠中断长连接�
 |---|---|
 | [manifest.json](../extension/manifest.json) | MV3 权限和入口 |
 | [debug.ts](../extension/src/debug.ts) | 连接本机 17832，转发 runtime message，显示状态日志 |
-| [background.ts](../extension/src/background.ts) | Braised 标签组焦点与标签管理、浏览器下载/上传、CDP 与脚本执行；按 frame 注入 content script、拼接各 frame 快照、执行动作并比较前后清单 |
-| [content.ts](../extension/src/content.ts) | content script 入口：处理 observe、清单、动作和正文读取消息，维护本 frame 的快照 registry |
-| [observe/snapshot.ts](../extension/src/observe/snapshot.ts) | 调用 Playwright 生成无障碍树，分配编号，列出隐藏的文件输入框 |
+| [background.ts](../extension/src/background.ts) | Braised 标签组焦点与标签管理（打开页面时等加载完）、浏览器下载/上传、CDP 与脚本执行；按 frame 注入 content script、拼接各 frame 快照、执行动作并比较前后清单；在后台创建点击打开的新标签页 |
+| [content.ts](../extension/src/content.ts) | content script 入口：处理 observe、清单、动作和正文读取消息，维护本 frame 的快照 registry；点击时接管要打开的新标签页（D-0026） |
+| [new-tab.ts](../extension/src/new-tab.ts) | 在页面主环境里替换 `window.open` 的脚本，以及 content script 和 background 共用的事件名、时长（D-0026） |
+| [observe/snapshot.ts](../extension/src/observe/snapshot.ts) | 调用 Playwright 生成无障碍树，分配编号，列出隐藏的文件输入框；为渲染读取元素的 id、class 和排版位置 |
 | [observe/render.ts](../extension/src/observe/render.ts) | 纯函数：输出格式、可操作元素判定、动作前后清单比较 |
 | [observe/frames.ts](../extension/src/observe/frames.ts) | 通过 postMessage 把 `<iframe>` 元素对应到 frame id |
 | [vendor/playwright/injected/ariaSnapshot.ts](../extension/src/vendor/playwright/injected/ariaSnapshot.ts) 等 | 复制的 Playwright 识别代码（v1.65.0，Apache-2.0，见同目录 [LICENSE](../extension/src/vendor/playwright/LICENSE)），不直接修改 |
