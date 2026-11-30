@@ -44,6 +44,8 @@ const ELEMENT_ID_PATTERN = /^(?:(F\d+))?E\d+$/;
 const NAVIGATION_TIMEOUT_MS = 15000;
 // D-0022: a navigation that never reports "loading" (same-document, instant) is treated as done after this.
 const NAVIGATION_START_GRACE_MS = 1000;
+// D-0030: pages often set their title, or redirect, right after the load completes.
+const AFTER_LOAD_SETTLE_MS = 300;
 
 // Kept in session storage because the MV3 service worker can restart between requests.
 interface StoredSnapshot {
@@ -200,7 +202,9 @@ async function createTab(input: BrowserCreateTabInput = {}): Promise<BrowserTabI
 
   // D-0022: a tab created with a URL starts loading at once, so any load seen from here on is ours.
   if (url) {
+    const start = Date.now();
     await watchNavigation(tab.id, true).finish();
+    await settleAfterLoad(tab.id, start);
   }
 
   const refreshed = assertTabId(await chrome.tabs.get(tab.id));
@@ -218,6 +222,7 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
   }
   const tab = input.tabId === undefined ? await getActiveTab() : await getBraisedTabById(input.tabId);
   // D-0022: start watching before navigating, so a fast load is not missed.
+  const start = Date.now();
   const navigation = watchNavigation(tab.id);
   const updated = assertTabId(await chrome.tabs.update(tab.id, {
     url: normalizeRequiredUrl(input.url),
@@ -230,8 +235,22 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
   }
 
   await navigation.finish();
+  await settleAfterLoad(updated.id, start);
   const refreshed = assertTabId(await chrome.tabs.get(updated.id));
   return tabToInfo(refreshed, true);
+}
+
+// D-0030: gives the page a moment after the load, and follows a redirect that starts meanwhile,
+// so the returned title and URL are the ones the page settles on. Shares D-0022's overall timeout.
+async function settleAfterLoad(tabId: number, start: number): Promise<void> {
+  const deadline = start + NAVIGATION_TIMEOUT_MS;
+  if (Date.now() >= deadline) return;
+  await delay(AFTER_LOAD_SETTLE_MS);
+  let tab = await chrome.tabs.get(tabId).catch(() => undefined);
+  while (tab?.status === "loading" && Date.now() < deadline) {
+    await delay(150);
+    tab = await chrome.tabs.get(tabId).catch(() => undefined);
+  }
 }
 
 // D-0022: resolves once the navigation started after this call has loaded, or after the timeout

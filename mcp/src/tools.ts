@@ -61,7 +61,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.create_tab",
-    description: "Create a new tab in the Braised tab group and make it the agent focus tab. With a url, returns after the page has loaded (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
+    description: "Create a new tab in the Braised tab group and make it the agent focus tab. With a url, returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
     inputSchema: {
       type: "object",
       properties: {
@@ -79,7 +79,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.open_tab",
-    description: "Open a URL in a Braised tab. Defaults to the current agent focus tab when tabId is omitted; if there is no Braised tab yet, a new one is created. Returns after the page has loaded (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
+    description: "Open a URL in a Braised tab. Defaults to the current agent focus tab when tabId is omitted; if there is no Braised tab yet, a new one is created. Returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
     inputSchema: {
       type: "object",
       properties: {

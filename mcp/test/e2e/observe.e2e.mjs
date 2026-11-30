@@ -62,6 +62,11 @@ const pages = {
     <div style="display:flex;gap:12px"><span>史铁生 著</span><span>|人民文学出版社</span><span>|2011-04</span></div>
     <div style="display:flex;flex-direction:column"><span>First line</span><span>Second line</span></div>
   </body></html>`,
+  // D-0030: like JD's item pages, which set the real title, or move to another page, right after loading.
+  '/late-title.html': `<!doctype html><html><head><title>Generic shop title</title></head><body>
+    <script>addEventListener('load', () => setTimeout(() => { document.title = 'Real product title'; }, 30));</script></body></html>`,
+  '/late-redirect.html': `<!doctype html><html><head><title>Redirecting</title></head><body>
+    <script>addEventListener('load', () => setTimeout(() => location.replace('/next.html'), 100));</script></body></html>`,
   '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
@@ -297,4 +302,14 @@ test('text pieces on one line of the page are written as one line, by their real
   assert.match(text, /- generic: ¥13\.55$/m, 'touching boxes are joined directly');
   assert.match(text, /- generic: 史铁生 著 \|人民文学出版社 \|2011-04$/m, 'boxes with a gap are joined with a space');
   assert.match(text, /- generic:\n\s+- generic: First line\n\s+- generic: Second line/, 'a column stays separate');
+});
+
+test('open_tab and create_tab return the title and URL a page settles on right after loading (D-0030)', async t => {
+  const { bridge, origin } = await setup(t);
+  const created = await bridge.request('browser.create_tab', { url: `${origin}/late-title.html` });
+  assert.equal(created.title, 'Real product title');
+  const opened = await bridge.request('browser.open_tab', { url: `${origin}/late-redirect.html` });
+  assert.equal(opened.url, `${origin}/next.html`);
+  assert.equal(opened.title, 'Next page');
+  assert.equal(opened.loading, false);
 });

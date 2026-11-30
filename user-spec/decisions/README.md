@@ -97,3 +97,4 @@
 | [D-0027](0027-hint-for-unnamed-elements.md) | 没有名字的可操作元素，用 id 和 class 里的单词给一个提示 | 有效 |
 | [D-0028](0028-join-text-pieces-on-one-line.md) | 页面上排在一行的文字碎片写成一行 | 有效 |
 | [D-0029](0029-truncate-long-urls.md) | 超过 200 字符的网址截短显示 | 有效 |
+| [D-0030](0030-settle-after-load.md) | open_tab、create_tab 在页面加载完后再等一会儿 | 有效 |
