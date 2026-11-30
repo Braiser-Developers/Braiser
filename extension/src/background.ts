@@ -38,6 +38,10 @@ const FOCUSED_TAB_STORAGE_KEY = "focusedBraisedTabId";
 const SNAPSHOT_STORAGE_KEY = "braiserSnapshot";
 const MAX_SNAPSHOT_LENGTH = 300000;
 const ELEMENT_ID_PATTERN = /^(?:(F\d+))?E\d+$/;
+// D-0022: how long open/create tab and page reads wait for a loading document.
+const NAVIGATION_TIMEOUT_MS = 15000;
+// D-0022: a navigation that never reports "loading" (same-document, instant) is treated as done after this.
+const NAVIGATION_START_GRACE_MS = 1000;
 
 // Kept in session storage because the MV3 service worker can restart between requests.
 interface StoredSnapshot {
@@ -188,6 +192,11 @@ async function createTab(input: BrowserCreateTabInput = {}): Promise<BrowserTabI
     await activateTab(tab.id, tab.windowId);
   }
 
+  // D-0022: a tab created with a URL starts loading at once, so any load seen from here on is ours.
+  if (url) {
+    await watchNavigation(tab.id, true).finish();
+  }
+
   const refreshed = assertTabId(await chrome.tabs.get(tab.id));
   return tabToInfo(refreshed, true);
 }
@@ -198,6 +207,8 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
   }
 
   const tab = input.tabId === undefined ? await getActiveTab() : await getBraisedTabById(input.tabId);
+  // D-0022: start watching before navigating, so a fast load is not missed.
+  const navigation = watchNavigation(tab.id);
   const updated = assertTabId(await chrome.tabs.update(tab.id, {
     url: normalizeRequiredUrl(input.url),
     active: input.active ?? tab.active
@@ -208,8 +219,54 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
     await activateTab(updated.id, updated.windowId);
   }
 
+  await navigation.finish();
   const refreshed = assertTabId(await chrome.tabs.get(updated.id));
   return tabToInfo(refreshed, true);
+}
+
+// D-0022: resolves once the navigation started after this call has loaded, or after the timeout
+// (the returned tab info then says loading: true). Chrome may still report the old document as
+// "complete" right after tabs.update, so "complete" only counts after "loading" has been seen.
+function watchNavigation(tabId: number, alreadyLoading = false): { finish(): Promise<void> } {
+  let sawLoading = alreadyLoading;
+  let completed = false;
+  const onUpdated = (updatedTabId: number, info: chrome.tabs.TabChangeInfo) => {
+    if (updatedTabId !== tabId) return;
+    if (info.status === "loading") sawLoading = true;
+    else if (info.status === "complete" && sawLoading) completed = true;
+  };
+  chrome.tabs.onUpdated.addListener(onUpdated);
+
+  return {
+    async finish() {
+      const start = Date.now();
+      try {
+        while (!completed && Date.now() - start < NAVIGATION_TIMEOUT_MS) {
+          const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+          if (!tab) return;
+          if (tab.status === "loading") sawLoading = true;
+          else if (sawLoading || Date.now() - start >= NAVIGATION_START_GRACE_MS) return;
+          await delay(100);
+        }
+      } finally {
+        chrome.tabs.onUpdated.removeListener(onUpdated);
+      }
+    }
+  };
+}
+
+// D-0022: reading a tab that is still loading would return the previous document.
+async function getSettledActiveTab(): Promise<ActiveChromeTab> {
+  const tab = await getActiveTab();
+  if (tab.status !== "loading") return tab;
+
+  const deadline = Date.now() + NAVIGATION_TIMEOUT_MS;
+  let current: chrome.tabs.Tab | undefined = tab;
+  while (current?.status === "loading" && Date.now() < deadline) {
+    await delay(150);
+    current = await chrome.tabs.get(tab.id).catch(() => undefined);
+  }
+  return current ? assertTabId(current) : tab;
 }
 
 async function closeTab(input: BrowserCloseTabInput = {}): Promise<BrowserTabList> {
@@ -290,7 +347,8 @@ function tabToInfo(tab: ActiveChromeTab, focused: boolean): BrowserTabInfo {
     windowId: tab.windowId,
     index: tab.index,
     active: tab.active,
-    focused
+    focused,
+    loading: tab.status === "loading"
   };
 }
 
@@ -414,14 +472,14 @@ function normalizeDownloadFilename(filename: string): string {
 }
 
 async function extractReadablePage(): Promise<ReadablePage> {
-  const tab = await getActiveTab();
+  const tab = await getSettledActiveTab();
   await ensureContentScript(tab.id);
   return sendContentRequestToFrame<ReadablePage>(tab.id, 0, { type: "page.extract_readable_text" });
 }
 
 // D-0016: every frame renders its own snapshot; iframe placeholders are replaced here.
 async function observePage(): Promise<PageSnapshot> {
-  const tab = await getActiveTab();
+  const tab = await getSettledActiveTab();
   const frameIds = await ensureContentScript(tab.id);
   const snapshotId = await nextSnapshotId();
   const frames: Record<string, number> = { "": 0 };

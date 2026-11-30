@@ -37,6 +37,8 @@ export interface ActiveTabInfo {
   index: number;
   active: boolean;
   focused: boolean;
+  /** D-0022: the tab is still loading its document. */
+  loading: boolean;
 }
 
 export type BrowserTabInfo = ActiveTabInfo;

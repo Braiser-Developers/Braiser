@@ -44,14 +44,22 @@ const pages = {
   '/frame.html': `<!doctype html><html><body><p>Frame text FRAME-42</p>
     <button onclick="this.textContent='Frame clicked'">Frame button</button></body></html>`,
   '/next.html': '<!doctype html><html><head><title>Next page</title></head><body><h1>Next</h1></body></html>',
-  '/docs': '<!doctype html><html><body>docs</body></html>'
+  '/docs': '<!doctype html><html><body>docs</body></html>',
+  '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
 };
+// D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
+const slowPaths = new Set(['/slow.html']);
 
 async function setup(t) {
   const server = createServer((request, response) => {
-    const body = pages[new URL(request.url, 'http://x').pathname];
-    response.writeHead(body ? 200 : 404, { 'content-type': 'text/html' });
-    response.end(body ?? '');
+    const pathname = new URL(request.url, 'http://x').pathname;
+    const body = pages[pathname];
+    const respond = () => {
+      response.writeHead(body ? 200 : 404, { 'content-type': 'text/html' });
+      response.end(body ?? '');
+    };
+    if (slowPaths.has(pathname)) setTimeout(respond, 1500);
+    else respond();
   });
   server.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -83,7 +91,12 @@ async function setup(t) {
 
   const bridge = new ExtensionBridge(`ws://127.0.0.1:${daemon.ports.client}`, localToken, 60000);
   t.after(() => bridge.close());
-  for (let i = 0; i < 50 && !(await bridge.status()).extensionConnected; i++) await new Promise(r => setTimeout(r, 100));
+  // D-0023: the extension reports its build a moment after it connects; wait for both.
+  for (let i = 0; i < 50; i++) {
+    const status = await bridge.status();
+    if (status.extensionConnected && status.versions?.extension) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
   return { bridge, origin };
 }
 
@@ -187,4 +200,24 @@ test('creating the Braised group keeps a background tab in the background (D-001
   const switched = await bridge.request('browser.switch_tab', { tabId: created.tabId });
   assert.equal(switched.active, false);
   assert.equal((await bridge.request('browser.list_tabs')).focusedTabId, created.tabId);
+});
+
+test('open_tab and create_tab return after the new page has loaded, so the next read sees it (D-0022)', async t => {
+  const { bridge, origin } = await setup(t);
+  const first = await bridge.request('browser.create_tab', { url: `${origin}/next.html` });
+  assert.equal(first.loading, false);
+  assert.equal(first.title, 'Next page');
+
+  const opened = await bridge.request('browser.open_tab', { url: `${origin}/slow.html` });
+  assert.equal(opened.url, `${origin}/slow.html`);
+  assert.equal(opened.loading, false);
+  assert.equal(opened.title, 'Slow page');
+  const page = await bridge.request('page.extract_readable_text');
+  assert.equal(page.url, `${origin}/slow.html`);
+  assert.ok(page.text.includes('SLOW-42'), `read the previous page instead:\n${page.text}`);
+
+  const created = await bridge.request('browser.create_tab', { url: `${origin}/slow.html?again` });
+  assert.equal(created.loading, false);
+  const snapshot = await bridge.request('browser.observe');
+  assert.ok(snapshot.text.includes('SLOW-42'), snapshot.text);
 });

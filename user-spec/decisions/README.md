@@ -89,3 +89,5 @@
 | [D-0019](0019-background-tab-new-group.md) | 修复新建 Braised 标签组时后台标签页跳到前台 | 有效 |
 | [D-0020](0020-background-tabs-by-default.md) | 标签页默认在后台打开 | 有效 |
 | [D-0021](0021-versioning.md) | 统一版本号，各部分报告构建号并提示未更新的部分 | 有效 |
+| [D-0022](0022-wait-for-navigation.md) | 修复打开页面后立刻读取拿到上一页：打开标签页等页面加载完再返回 | 有效 |
+| [D-0023](0023-e2e-wait-for-extension-version.md) | 修复端到端测试在扩展报告版本之前就检查版本 | 有效 |

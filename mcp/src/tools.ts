@@ -43,7 +43,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.get_active_tab",
-    description: "Get the currently focused tab in the Braised tab group. All observation and action tools target this tab.",
+    description: "Get the currently focused tab in the Braised tab group. All observation and action tools target this tab. loading: true means the tab is still loading its document.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -61,7 +61,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.create_tab",
-    description: "Create a new tab in the Braised tab group and make it the agent focus tab.",
+    description: "Create a new tab in the Braised tab group and make it the agent focus tab. With a url, returns after the page has loaded (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
     inputSchema: {
       type: "object",
       properties: {
@@ -79,7 +79,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.open_tab",
-    description: "Open a URL in a Braised tab. Defaults to the current agent focus tab when tabId is omitted.",
+    description: "Open a URL in a Braised tab. Defaults to the current agent focus tab when tabId is omitted. Returns after the page has loaded (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
     inputSchema: {
       type: "object",
       properties: {
@@ -163,7 +163,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.observe",
-    description: "Observe the current agent focus tab in the Braised tab group. Returns the whole page as an indented accessibility outline in the text field: roles, accessible names, all text, current form values and states such as [checked] or [expanded], including shadow DOM and iframes. Actionable elements carry ids such as [E12] (F1E3 inside an iframe); prose is written inline as [link text](E12 /url) and simple table rows as cells separated by |. URL shorthand: same-site URLs show only the path, ~ stands for the path given in the 'url alias' line, and =E12 means the same URL as element E12 (as a URL suffix it stands for that element's URL). Use these ids with browser.act.",
+    description: "Observe the current agent focus tab in the Braised tab group. Returns the whole page as an indented accessibility outline in the text field: roles, accessible names, all text, current form values and states such as [checked] or [expanded], including shadow DOM and iframes. Actionable elements carry ids such as [E12] (F1E3 inside an iframe); prose is written inline as [link text](E12 /url) and simple table rows as cells separated by |. URL shorthand: same-site URLs show only the path, ~ stands for the path given in the 'url alias' line, and =E12 means the same URL as element E12 (as a URL suffix it stands for that element's URL). Use these ids with browser.act. If the tab is still loading, waits for it first (up to 15 s).",
     inputSchema: {
       type: "object",
       properties: {},
@@ -279,7 +279,7 @@ export const tools: Tool[] = [
   },
   {
     name: "page.extract_readable_text",
-    description: "Extract the current agent focus tab in the Braised tab group and return Markdown in the text field.",
+    description: "Extract the current agent focus tab in the Braised tab group and return Markdown in the text field. If the tab is still loading, waits for it first (up to 15 s).",
     inputSchema: {
       type: "object",
       properties: {},
