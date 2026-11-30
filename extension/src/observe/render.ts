@@ -15,6 +15,11 @@ export interface RenderHooks {
   frame(node: AriaNode): { name?: string; token?: string };
   /** D-0027: for an actionable node without name or text, the words of its id and class names. */
   hint?(node: AriaNode): string;
+  /**
+   * D-0028: the pieces' texts joined as they appear on one line of the page ("" or " " between
+   * neighbours by the gap between them), or undefined when they are not laid out in one row.
+   */
+  joinRow?(pieces: AriaNode[], texts: string[]): string | undefined;
 }
 
 export interface RenderOptions {
@@ -27,7 +32,7 @@ export interface RenderOptions {
 }
 
 /** D-0017: ways of saving tokens without dropping what a person sees on the page. */
-export type Compaction = "metadata" | "alias" | "dedupe" | "rows" | "wrappers";
+export type Compaction = "metadata" | "alias" | "dedupe" | "rows" | "wrappers" | "pieces";
 
 export function frameTokenFor(frameId: number): string {
   return `{{braiser-frame:${frameId}}}`;
@@ -55,6 +60,25 @@ function hintFor(node: AriaNode, id: string | undefined, ctx: Context): string {
   if (!id || !ctx.hooks.hint || nodeText(node)) return "";
   const hint = ctx.hooks.hint(node);
   return hint ? ` hint=${quote(hint)}` : "";
+}
+
+const PIECE_ROLES = new Set(["generic", "strong", "emphasis", "code", "mark", "superscript", "subscript", "deletion", "insertion", "time"]);
+
+// D-0028: text split into separately laid-out boxes, such as a price ¥ | 13 | . | 55 in a flex row,
+// is written as one line when the boxes sit on one line of the page.
+function joinTextPieces(children: (AriaNode | string)[], childrenInsidePointerTarget: boolean, ctx: Context): string | undefined {
+  if (ctx.disable.pieces || !ctx.hooks.joinRow || children.length < 2) return undefined;
+  const pieces: AriaNode[] = [];
+  const texts: string[] = [];
+  for (const child of children) {
+    if (typeof child === "string" || !PIECE_ROLES.has(child.role) || !isLeaf(child) || hasStates(child) ||
+      isActionable(child, childrenInsidePointerTarget)) return undefined;
+    const text = (child.name || leafText(child)).replace(/\s+/g, " ").trim();
+    if (!text) return undefined;
+    pieces.push(child);
+    texts.push(text);
+  }
+  return ctx.hooks.joinRow(pieces, texts);
 }
 
 function hasPointerCursor(node: AriaNode): boolean {
@@ -308,7 +332,9 @@ function renderNode(node: AriaNode, depth: number, insidePointerTarget: boolean,
   // The URL always ends the line so that a following ":" or text cannot be read as part of it.
   const url = node.props.url !== undefined ? ` → ${formatUrl(node.props.url, id, ctx)}` : "";
 
-  const children = repeatsName(node, childPointer) ? [] : visibleChildren(node, ctx).filter(child => typeof child !== "string" || child.trim());
+  let children = repeatsName(node, childPointer) ? [] : visibleChildren(node, ctx).filter(child => typeof child !== "string" || child.trim());
+  const joined = joinTextPieces(children, childPointer, ctx);
+  if (joined !== undefined) children = [joined];
   if (children.length === 0) {
     ctx.lines.push(`${header}${url}`);
     return;

@@ -51,6 +51,11 @@ export async function buildFrameSnapshot(idPrefix: string): Promise<FrameSnapsho
       if (!element) return "";
       const elements = [element, ...Array.from(element.querySelectorAll("*")).slice(0, 20)];
       return hintWords(elements.flatMap(each => [each.id, each.getAttribute("class") ?? ""]));
+    },
+    joinRow(pieces, texts) {
+      const elements = pieces.map(elementOf);
+      if (elements.some(element => !element)) return undefined;
+      return joinIfOneRow(elements as Element[], texts);
     }
   }, { pageUrl: location.href, aliasPagePath: window.top === window });
 
@@ -72,6 +77,22 @@ export async function buildFrameSnapshot(idPrefix: string): Promise<FrameSnapsho
   }
 
   return { text, elementCount: registry.size, registry };
+}
+
+// D-0028: the boxes go left to right and overlap vertically. Neighbours closer than a fifth of the
+// font size (a space is about a quarter) are joined directly, others with a space.
+function joinIfOneRow(elements: Element[], texts: string[]): string | undefined {
+  const rects = elements.map(element => element.getBoundingClientRect());
+  let text = texts[0];
+  for (let i = 1; i < rects.length; i += 1) {
+    const left = rects[i - 1];
+    const right = rects[i];
+    const overlap = Math.min(left.bottom, right.bottom) - Math.max(left.top, right.top);
+    if (overlap < Math.min(left.height, right.height) / 2 || right.left < left.right - 1) return undefined;
+    const fontSize = parseFloat(getComputedStyle(elements[i - 1]).fontSize) || 16;
+    text += (right.left - left.right < fontSize / 5 ? "" : " ") + texts[i];
+  }
+  return text;
 }
 
 export function buildFrameInventory(): string[] {

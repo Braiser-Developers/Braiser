@@ -57,6 +57,11 @@ const pages = {
     <button style="width:20px;height:20px"><i class="iconfont icon-close"></i></button>
     <button class="btn-primary">Buy now</button>
   </body></html>`,
+  '/pieces.html': `<!doctype html><html><head><meta charset="utf-8"><title>Pieces</title></head><body>
+    <div style="display:flex"><span>¥</span><span style="font-size:24px">13</span><span>.</span><span>55</span></div>
+    <div style="display:flex;gap:12px"><span>史铁生 著</span><span>|人民文学出版社</span><span>|2011-04</span></div>
+    <div style="display:flex;flex-direction:column"><span>First line</span><span>Second line</span></div>
+  </body></html>`,
   '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
@@ -283,4 +288,13 @@ test('unnamed buttons get a hint from their own and inner id and class names (D-
   assert.match(text, /generic \[E\d+\] hint="add-to-cart newcomer-add-cart"/);
   assert.match(text, /button \[E\d+\] hint="iconfont icon-close"/);
   assert.match(text, /button "Buy now" \[E\d+\]$/m, 'named elements get no hint');
+});
+
+test('text pieces on one line of the page are written as one line, by their real layout (D-0028)', async t => {
+  const { bridge, origin } = await setup(t);
+  const { text } = await openAndObserve(bridge, `${origin}/pieces.html`, 'First line');
+  t.diagnostic(`\n${text}`);
+  assert.match(text, /- generic: ¥13\.55$/m, 'touching boxes are joined directly');
+  assert.match(text, /- generic: 史铁生 著 \|人民文学出版社 \|2011-04$/m, 'boxes with a gap are joined with a space');
+  assert.match(text, /- generic:\n\s+- generic: First line\n\s+- generic: Second line/, 'a column stays separate');
 });

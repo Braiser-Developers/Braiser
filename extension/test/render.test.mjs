@@ -171,3 +171,32 @@ test('unnamed actionable elements get a hint from the words in their id and clas
     '- generic [E5]'
   ].join('\n'));
 });
+
+test('text pieces laid out on one line are written as one line (D-0028)', () => {
+  const pieces = texts => texts.map(text => node('generic', '', [text], { noRef: true }));
+  const tree = root([
+    node('generic', '', pieces(['¥', '13', '.', '55'])),
+    node('generic', '', pieces(['史铁生 著', '|人民文学出版社'])),
+    node('generic', '', pieces(['Line one', 'Line two'])),
+    node('generic', '', [...pieces(['Price']), node('button', 'Buy', [], { pointer: true })])
+  ]);
+  const calls = [];
+  const joinRow = (nodes, texts) => {
+    calls.push(texts);
+    if (texts[0] === 'Line one') return undefined;
+    return texts[0] === '¥' ? texts.join('') : texts.join(' ');
+  };
+  const text = render.renderAriaTree(tree, { ...hooks(), joinRow });
+  assert.equal(text, [
+    '- generic: ¥13.55',
+    '- generic: 史铁生 著 |人民文学出版社',
+    '- generic:',
+    '  - generic: Line one',
+    '  - generic: Line two',
+    '- generic:',
+    '  - generic: Price',
+    '  - button "Buy" [E1]'
+  ].join('\n'));
+  assert.equal(calls.length, 3, 'a row with an actionable element is not asked about');
+  assert.equal(render.renderAriaTree(tree, { ...hooks(), joinRow }, { disable: { pieces: true } }).split('\n')[0], '- generic:');
+});
