@@ -1,6 +1,6 @@
 # D-0008 建立 user spec 并保留旧材料的来源边界
 
-- 状态：部分被取代（→ [D-0010](0010-user-spec-recording-standard.md)）：原话摘录和总览组织方式改按新版记录标准；旧材料来源边界继续有效
+- 状态：已取代（→ [D-0010](0010-user-spec-recording-standard.md)、[D-0031](0031-clean-up-early-materials.md)）：原话摘录和总览组织方式改按新版记录标准（D-0010）；旧材料已清理，规则文件已升级（D-0031）
 - 日期：2026-11-12
 - 决策者：agent
 - 服务于：[作者预期](../overview.md)

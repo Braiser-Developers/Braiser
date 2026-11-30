@@ -30,4 +30,4 @@ daemon 重新映射请求 ID，避免多个客户端 ID 冲突。动作超时或
 
 ## 验证与边界
 
-自动测试验证认证、能力限制、请求路由、断线/超时、MCP stdio 和模拟 SSH 启动流程；`npm run test:e2e` 在 Chromium 里加载扩展做浏览器端到端验证（[D-0015](../user-spec/decisions/0015-extension-bundling-and-e2e.md)）。远程链路的真实网络实测见 [远程部署实测](../references/deployment-2026-11-12.md)。不实现公网服务、文件跨机搬运、多 Agent 隔离或后台托管。旧定位与草稿作为历史材料保留，见 [材料归位](materials-inventory.md)。
+自动测试验证认证、能力限制、请求路由、断线/超时、MCP stdio 和模拟 SSH 启动流程；`npm run test:e2e` 在 Chromium 里加载扩展做浏览器端到端验证（[D-0015](../user-spec/decisions/0015-extension-bundling-and-e2e.md)）。远程链路的真实网络实测见 [远程部署实测](../references/deployment-2026-11-12.md)。不实现公网服务、文件跨机搬运、多 Agent 隔离或后台托管。

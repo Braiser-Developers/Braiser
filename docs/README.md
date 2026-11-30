@@ -5,6 +5,7 @@
 - 作者的预期（为什么做、要达到什么）见 [../user-spec/README.md](../user-spec/README.md)；
 - 设计依据见 `../user-spec/decisions/`（`D-NNNN`），说明依据时引用对应的决策。
 - 做法改了，在同一次（或紧随其后的）提交里同步更新这里。
+- 发现了还没修的毛病，记在受影响那部分技术文档的「已知问题」一节（和有意不做的「已知限制」分开）；修好时删掉，另写修 bug 的决策。
 
 | 文档 | 内容 |
 |---|---|
@@ -14,8 +15,4 @@
 | [文件架构](file_architecture.md) | 模块职责 |
 | [Markdown 协议](markdown_pipeline.md) | 既有转换管线 |
 | [代码设计规范](code_design_guidelines.md) | 既有规范与新增职责 |
-| [材料归位](materials-inventory.md) | 基线材料完整索引与来源边界 |
-| [旧定位与展望](project_positioning.md) | 历史材料，本次不作为当前作者预期 |
-| [原始备注](todo/realskc_remarks.md) | 原文保留的笔记 |
-| [Observe/Act 草稿](todo/browser-agent-dom-mvp-agent-html.md) | 原文保留的历史设计草稿 |
 | [远程部署实测](../references/deployment-2026-11-12.md) | 当前远程联调状态和验证边界 |

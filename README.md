@@ -2,7 +2,7 @@
 
 Braiser 是让 Agent 操作浏览器的轻量级 MCP 工具。支持本机 Agent，以及通过 SSH 反向隧道连接本机浏览器的远程 Linux Agent。MCP 与本地 daemon 分开，多个 MCP 会话可复用桥接连接；页面焦点仍共享，同一时间使用一个操作 Agent。
 
-作者预期见 [user spec](user-spec/README.md)，维护规则见 [AGENTS.md](AGENTS.md)，设计选择见 [决策索引](user-spec/decisions/README.md)。旧远期定位保留为历史材料，见 [材料归位](docs/materials-inventory.md)。
+作者预期见 [user spec](user-spec/README.md)，维护规则见 [AGENTS.md](AGENTS.md)，设计选择见 [决策索引](user-spec/decisions/README.md)。
 
 ## 远程访问
 
@@ -26,8 +26,6 @@ braiser-daemon
 Chrome 扩展 debug bridge
         -> Braised tab group 中的 agent focus 页面
 ```
-
-第一阶段目标：让本地 Agent 能通过 MCP 稳定观察和操作 Chrome 中受控的目标页面，并拿到清洗后的可读内容，或带可操作元素编号的页面大纲。
 
 ## 当前功能
 
