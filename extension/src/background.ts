@@ -128,6 +128,10 @@ async function getActiveTab(): Promise<ActiveChromeTab> {
   return fallback;
 }
 
+async function hasBraisedTabs(): Promise<boolean> {
+  return (await getBraisedTabs().catch(() => [])).length > 0;
+}
+
 async function getBraisedTabs(): Promise<ActiveChromeTab[]> {
   const groups = await chrome.tabGroups.query({});
   const targetGroups = groups.filter((group) => group.title === TARGET_TAB_GROUP_TITLE);
@@ -206,6 +210,10 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
     throw new Error("browser.open_tab requires a non-empty url string");
   }
 
+  // D-0025: with no Braised tab to reuse (e.g. after Chrome restarted), open the URL in a new one.
+  if (input.tabId === undefined && !(await hasBraisedTabs())) {
+    return createTab({ url: input.url, active: input.active });
+  }
   const tab = input.tabId === undefined ? await getActiveTab() : await getBraisedTabById(input.tabId);
   // D-0022: start watching before navigating, so a fast load is not missed.
   const navigation = watchNavigation(tab.id);

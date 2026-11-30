@@ -258,3 +258,13 @@ test('a tab opened by a click in a background tab does not take over the author\
   const tabs = (await bridge.request('browser.list_tabs')).tabs;
   assert.deepEqual(tabs.filter(tab => tab.active), [], 'no Braised tab came to the front');
 });
+
+test('open_tab without any Braised tab creates one instead of failing (D-0025)', async t => {
+  const { bridge, origin } = await setup(t);
+  const opened = await bridge.request('browser.open_tab', { url: `${origin}/next.html` });
+  assert.equal(opened.title, 'Next page');
+  assert.equal(opened.active, false, 'stays in the background like create_tab');
+  const list = await bridge.request('browser.list_tabs');
+  assert.equal(list.tabs.length, 1);
+  assert.equal(list.focusedTabId, opened.tabId);
+});
