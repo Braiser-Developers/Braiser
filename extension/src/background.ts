@@ -17,6 +17,7 @@ import {
   type BridgeRuntimeRequest,
   type ContentActResult,
   type ContentInventory,
+  type ContentOpenNewTabRequest,
   type ContentRequest,
   type DebugCdpCommandInput,
   type DebugCdpCommandResult,
@@ -30,6 +31,7 @@ import {
   type ReadablePage
 } from "./protocol.js";
 import { diffInventories, FRAME_TOKEN_PATTERN } from "./observe/render.js";
+import { installWindowOpenShim, WINDOW_OPEN_EVENT } from "./new-tab.js";
 
 type ActiveChromeTab = chrome.tabs.Tab & { id: number };
 const TARGET_TAB_GROUP_TITLE = "Braised";
@@ -571,25 +573,21 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
   const createdTabs: chrome.tabs.Tab[] = [];
   const onTab = (created: chrome.tabs.Tab) => { if (created.id !== undefined) createdTabs.push(created); };
   const onDownload = (item: chrome.downloads.DownloadItem) => { downloads.push(item.finalUrl || item.url); };
-  // D-0024: a tab the click opens comes to the front like a real click would; the author's view is put back.
-  const [authorTab] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
-  const restoreAuthorView = async () => {
-    if (!authorTab?.id || !createdTabs.length) return;
-    const [front] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
-    if (front?.id !== authorTab.id && createdTabs.some(created => created.id === front?.id)) {
-      await chrome.tabs.update(authorTab.id, { active: true }).catch(() => undefined);
-    }
-  };
+  if (input.action === "click" || input.action === "toggle") {
+    // D-0026: lets the content script take over what the click opens; without it, it is just blocked.
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [target.frameId] },
+      world: "MAIN",
+      func: installWindowOpenShim,
+      args: [WINDOW_OPEN_EVENT]
+    }).catch(() => undefined);
+  }
   chrome.tabs.onCreated.addListener(onTab);
   chrome.downloads.onCreated.addListener(onDownload);
   try {
-    const result = input.action === "click"
-      ? await clickWithUserGesture(tab.id, target.frameId, input)
-      : await sendContentRequestToFrame<ContentActResult>(tab.id, target.frameId, { type: "browser.act", payload: input });
+    const result = await sendContentRequestToFrame<ContentActResult>(tab.id, target.frameId, { type: "browser.act", payload: input });
     if (!result.ok) return { ...result, snapshotValid: result.error !== "invalid_snapshot" && result.error !== "stale_element" };
-    await restoreAuthorView();
     await waitForPageToSettle(tab.id);
-    await restoreAuthorView();
   } finally {
     chrome.tabs.onCreated.removeListener(onTab);
     chrome.downloads.onCreated.removeListener(onDownload);
@@ -602,8 +600,8 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
   if (navigated) changes.navigated = true;
   if (afterTab.url !== tab.url) changes.url = afterTab.url ?? "";
   if (afterTab.title !== tab.title) changes.title = afterTab.title ?? "";
-  // D-0024: a target=_blank link opens with noopener and no openerTabId; Chrome still puts the tab into
-  // the source tab's group, which is how it is told apart from a tab the author opened meanwhile.
+  // D-0026 opens new tabs with openerTabId. D-0024: a tab Chrome itself opens from a target=_blank link
+  // has no openerTabId but lands in the source tab's group, which tells it apart from the author's tabs.
   for (const created of createdTabs) {
     const current = await chrome.tabs.get(created.id!).catch(() => undefined);
     const fromThisTab = created.openerTabId === tab.id || (tab.groupId !== -1 && current?.groupId === tab.groupId);
@@ -620,37 +618,21 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
   return { ok: true, snapshotValid: after.hasSnapshot, changes };
 }
 
-// D-0024: element.click() from the content script carries no user activation, so Chrome's popup
-// blocker silently drops what the click opens (window.open, target=_blank). The same click() run
-// through CDP with userGesture: true gets the activation a real click has.
-async function clickWithUserGesture(tabId: number, frameId: number, input: BrowserActInput): Promise<ContentActResult> {
-  const check = await sendContentRequestToFrame<ContentActResult>(tabId, frameId, { type: "browser.act_check", payload: input });
-  if (!check.ok) return check;
-
-  let found = false;
-  try {
-    const outcome = await withDebuggerSession(tabId, async (target) => {
-      const objectId = await findSnapshotElementObject(target, input.snapshotId, input.elementId);
-      if (!objectId) return undefined;
-      found = true;
-      // An exception thrown by the page's own click handler still means the click happened.
-      await chrome.debugger.sendCommand(target, "Runtime.callFunctionOn", {
-        objectId,
-        functionDeclaration: "function() { this.click(); }",
-        userGesture: true,
-        returnByValue: true,
-        silent: true
-      });
-      return { ok: true } satisfies ContentActResult;
-    });
-    if (outcome) return outcome;
-  } catch (error) {
-    if (found) return { ok: false, error: "execution_failed", message: error instanceof Error ? error.message : String(error) };
-  }
-
-  // Cross-origin frames are outside this CDP session, and attaching fails while another debugger
-  // holds the tab; those clicks keep the old way (no user activation).
-  return sendContentRequestToFrame<ContentActResult>(tabId, frameId, { type: "browser.act", payload: input });
+// D-0026: in the background, next to the source tab and in its group, so Chrome neither brings it
+// to the front nor activates the window. Only for an Agent click in a Braised tab.
+async function openTabFromClick(source: chrome.tabs.Tab | undefined, url: unknown): Promise<void> {
+  if (source?.id === undefined || source.groupId === undefined || source.groupId === -1) throw new Error("Not a Braised tab");
+  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error("Only web pages are opened");
+  const group = await chrome.tabGroups.get(source.groupId);
+  if (group.title !== TARGET_TAB_GROUP_TITLE) throw new Error("Not a Braised tab");
+  const tab = assertTabId(await chrome.tabs.create({
+    windowId: source.windowId,
+    index: source.index + 1,
+    url,
+    active: false,
+    openerTabId: source.id
+  }));
+  if (tab.groupId !== source.groupId) await chrome.tabs.group({ groupId: source.groupId, tabIds: [tab.id] });
 }
 
 async function collectInventory(tabId: number, snapshotId: string): Promise<{ items: string[]; hasSnapshot: boolean }> {
@@ -923,8 +905,8 @@ async function ensureContentScript(tabId: number): Promise<number[]> {
   return frameIds;
 }
 
-chrome.runtime.onMessage.addListener((message: PopupRequest | BridgeRuntimeRequest, _sender, sendResponse) => {
-  void handleRuntimeRequest(message)
+chrome.runtime.onMessage.addListener((message: PopupRequest | BridgeRuntimeRequest | ContentOpenNewTabRequest, sender, sendResponse) => {
+  void handleRuntimeRequest(message, sender)
     .then((result) => sendResponse({ ok: true, result }))
     .catch((error: unknown) => {
       sendResponse({
@@ -936,8 +918,12 @@ chrome.runtime.onMessage.addListener((message: PopupRequest | BridgeRuntimeReque
 });
 
 async function handleRuntimeRequest(
-  message: PopupRequest | BridgeRuntimeRequest
+  message: PopupRequest | BridgeRuntimeRequest | ContentOpenNewTabRequest,
+  sender: chrome.runtime.MessageSender
 ): Promise<PopupStatus | ActiveTabInfo | ReadablePage | PageSnapshot | unknown> {
+  if (message.type === "content.open_new_tab") {
+    return openTabFromClick(sender.tab, message.url);
+  }
   if (message.type === "bridge.handle_extension_request") {
     return handleExtensionRequest(message.request);
   }

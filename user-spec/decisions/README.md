@@ -91,5 +91,6 @@
 | [D-0021](0021-versioning.md) | 统一版本号，各部分报告构建号并提示未更新的部分 | 有效 |
 | [D-0022](0022-wait-for-navigation.md) | 修复打开页面后立刻读取拿到上一页：打开标签页等页面加载完再返回 | 有效 |
 | [D-0023](0023-e2e-wait-for-extension-version.md) | 修复端到端测试在扩展报告版本之前就检查版本 | 有效 |
-| [D-0024](0024-click-with-user-gesture.md) | 修复点击打不开新标签页：点击通过 CDP 带用户手势执行 | 有效 |
+| [D-0024](0024-click-with-user-gesture.md) | 修复点击打不开新标签页：点击通过 CDP 带用户手势执行 | 部分被取代（→ [D-0026](0026-open-new-tabs-from-clicks-in-background.md)） |
 | [D-0025](0025-open-tab-creates-when-none.md) | 没有 Braised 标签页时，open_tab 自动新建一个 | 有效 |
+| [D-0026](0026-open-new-tabs-from-clicks-in-background.md) | 点击要打开的新标签页由扩展在后台打开 | 有效 |

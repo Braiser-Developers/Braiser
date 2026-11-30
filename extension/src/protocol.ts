@@ -145,8 +145,13 @@ export type ContentRequest =
   | { type: "page.extract_readable_text"; payload?: undefined }
   | { type: "browser.observe"; payload: ContentObserveInput }
   | { type: "browser.inventory"; payload: { snapshotId?: string } }
-  | { type: "browser.act"; payload: BrowserActInput }
-  | { type: "browser.act_check"; payload: BrowserActInput };
+  | { type: "browser.act"; payload: BrowserActInput };
+
+// D-0026: sent by the content script when an Agent click opens a new tab.
+export interface ContentOpenNewTabRequest {
+  type: "content.open_new_tab";
+  url: string;
+}
 
 export type BrowserActAction =
   | "click"

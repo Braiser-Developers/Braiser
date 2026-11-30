@@ -172,7 +172,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.act",
-    description: "Act on an element from the latest browser.observe snapshot by snapshotId and elementId. A click counts as a user gesture like a real click, so links and handlers that open a new tab work; the new tab is reported in newTabs and stays in the background (Chrome briefly shows its debugging bar during the click). Returns ok plus coarse changes only: whether the page navigated, new URL or title, new tabs, downloads, and actionable elements that appeared or disappeared (role and name, capped). It never returns page text; call browser.observe when details are needed. snapshotValid tells whether ids from this snapshot can still be used.",
+    description: "Act on an element from the latest browser.observe snapshot by snapshotId and elementId. If a click opens a new tab (a target=_blank link, or window.open from the click handler; like a real click, at most one popup per click), Braiser opens it in a background tab of the Braised group and reports it in newTabs. That tab has no window.opener, so login popups that report back to the opener do not work; ask the user to log in. Returns ok plus coarse changes only: whether the page navigated, new URL or title, new tabs, downloads, and actionable elements that appeared or disappeared (role and name, capped). It never returns page text; call browser.observe when details are needed. snapshotValid tells whether ids from this snapshot can still be used.",
     inputSchema: {
       type: "object",
       properties: {

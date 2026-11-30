@@ -47,6 +47,8 @@ const pages = {
   '/docs': '<!doctype html><html><body>docs</body></html>',
   '/cards.html': `<!doctype html><html><head><title>Cards</title></head><body>
     <div id="card" style="cursor:pointer;width:200px;height:80px" onclick="window.open('/next.html', '_blank')">Product card CARD-42</div>
+    <div id="twice" style="cursor:pointer;width:200px;height:40px" onclick="window.open('/next.html?first'); window.open('/next.html?second')">Two popups TWICE-42</div>
+    <div id="later" style="cursor:pointer;width:200px;height:40px" onclick="setTimeout(() => window.open('next.html?later'), 100)">Delayed popup LATER-42</div>
     <a href="/docs" target="_blank">Open docs in a new tab</a>
   </body></html>`,
   '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
@@ -103,7 +105,7 @@ async function setup(t) {
     if (status.extensionConnected && status.versions?.extension) break;
     await new Promise(r => setTimeout(r, 100));
   }
-  return { bridge, origin };
+  return { bridge, origin, worker };
 }
 
 async function openAndObserve(bridge, url, expected) {
@@ -228,35 +230,33 @@ test('open_tab and create_tab return after the new page has loaded, so the next 
   assert.ok(snapshot.text.includes('SLOW-42'), snapshot.text);
 });
 
-test('clicks carry user activation, so what they open in a new tab is not blocked (D-0024)', async t => {
-  const { bridge, origin } = await setup(t);
-  const snapshot = await openAndObserve(bridge, `${origin}/cards.html`, 'CARD-42');
-  const text = snapshot.text;
-  const click = elementId => bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId, action: 'click' });
-
-  const card = await click(idOf(text, /\[(E\d+)\]: Product card CARD-42/));
-  t.diagnostic(`card click: ${JSON.stringify(card)}`);
-  assert.equal(card.ok, true);
-  assert.equal(card.changes.newTabs?.length, 1, 'window.open from the click handler opened a tab');
-  assert.equal(card.changes.newTabs[0].url, `${origin}/next.html`);
-
-  const link = await click(idOf(text, /(?:link "Open docs in a new tab" \[|\[Open docs in a new tab\]\()(E\d+)/));
-  t.diagnostic(`link click: ${JSON.stringify(link)}`);
-  assert.equal(link.ok, true);
-  assert.equal(link.changes.newTabs?.length, 1, 'a target=_blank link opened a tab');
-  assert.equal(link.changes.newTabs[0].url, `${origin}/docs`);
-});
-
-
-test('a tab opened by a click in a background tab does not take over the author\'s view (D-0024)', async t => {
-  const { bridge, origin } = await setup(t);
+test('what a click opens goes to a background tab, one popup per click, and nothing comes to the front (D-0026)', async t => {
+  const { bridge, origin, worker } = await setup(t);
   await bridge.request('browser.create_tab', { url: `${origin}/cards.html`, active: false });
   const snapshot = await bridge.request('browser.observe');
-  assert.ok(snapshot.text.includes('CARD-42'), snapshot.text);
-  const clicked = await bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId: idOf(snapshot.text, /\[(E\d+)\]: Product card CARD-42/), action: 'click' });
-  assert.equal(clicked.changes.newTabs?.length, 1);
+  const text = snapshot.text;
+  assert.ok(text.includes('CARD-42'), text);
+  // Chrome activating a tab it opened is what pulls the author to the browser's window.
+  await worker.evaluate(() => {
+    globalThis.e2eActivated = [];
+    chrome.tabs.onActivated.addListener(info => globalThis.e2eActivated.push(info.tabId));
+  });
+  const click = async pattern => {
+    const result = await bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId: idOf(text, pattern), action: 'click' });
+    t.diagnostic(`${pattern}: ${JSON.stringify(result)}`);
+    assert.equal(result.ok, true);
+    return (result.changes.newTabs ?? []).map(tab => tab.url);
+  };
+
+  assert.deepEqual(await click(/\[(E\d+)\]: Product card CARD-42/), [`${origin}/next.html`], 'window.open from the click handler');
+  assert.deepEqual(await click(/\[(E\d+)\]: Two popups TWICE-42/), [`${origin}/next.html?first`], 'the second popup is blocked, as for a real click');
+  assert.deepEqual(await click(/\[(E\d+)\]: Delayed popup LATER-42/), [`${origin}/next.html?later`], 'window.open shortly after the click');
+  assert.deepEqual(await click(/(?:link "Open docs in a new tab" \[|\[Open docs in a new tab\]\()(E\d+)/), [`${origin}/docs`], 'a target=_blank link');
+
   const tabs = (await bridge.request('browser.list_tabs')).tabs;
-  assert.deepEqual(tabs.filter(tab => tab.active), [], 'no Braised tab came to the front');
+  assert.equal(tabs.length, 5, 'the new tabs are in the Braised group');
+  assert.deepEqual(tabs.filter(tab => tab.active), [], 'no Braised tab is in front');
+  assert.deepEqual(await worker.evaluate(() => globalThis.e2eActivated), [], 'no tab was ever brought to the front');
 });
 
 test('open_tab without any Braised tab creates one instead of failing (D-0025)', async t => {

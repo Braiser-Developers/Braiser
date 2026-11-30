@@ -3,6 +3,7 @@
 import { isElementVisible } from "./vendor/playwright/injected/domUtils";
 import { setOwnFrameId } from "./observe/frames";
 import { buildFrameInventory, buildFrameSnapshot } from "./observe/snapshot";
+import { CLICK_ACTIVATION_MS, WINDOW_OPEN_EVENT } from "./new-tab";
 import type {
   BrowserActInput,
   ContentActResult,
@@ -20,6 +21,8 @@ interface ContentState {
   listenerInstalled: boolean;
   snapshotId: string | null;
   registry: Map<string, Element>;
+  /** D-0026: until this time, the first window.open counts as opened by the last Agent click. */
+  newTabUntil?: number;
 }
 
 const globalState = globalThis as typeof globalThis & {
@@ -27,7 +30,7 @@ const globalState = globalThis as typeof globalThis & {
   [CDP_BRIDGE_KEY]?: { version: 2; getSnapshotElement(snapshotId: string, elementId: string): Element | null };
 };
 
-const state = globalState[GLOBAL_KEY] ??= { listenerInstalled: false, snapshotId: null, registry: new Map() };
+const state: ContentState = globalState[GLOBAL_KEY] ??= { listenerInstalled: false, snapshotId: null, registry: new Map() };
 
 // browser.upload resolves the target element through CDP in this isolated world.
 globalState[CDP_BRIDGE_KEY] = {
@@ -47,6 +50,15 @@ if (!state.listenerInstalled) {
       .catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) }));
     return true;
   });
+  document.addEventListener(WINDOW_OPEN_EVENT, event => {
+    if (Date.now() >= (state.newTabUntil ?? 0)) return;
+    const [url, target] = parseWindowOpenDetail((event as CustomEvent).detail);
+    const newTab = newTabUrl(url, target || "_blank");
+    if (!newTab) return;
+    state.newTabUntil = 0;
+    event.preventDefault();
+    openInNewTab(newTab);
+  });
   state.listenerInstalled = true;
 }
 
@@ -63,10 +75,6 @@ function handleContentRequest(message: ContentRequest): unknown {
       return inventory(message.payload as { snapshotId?: string } | undefined);
     case "browser.act":
       return actOnElement(message.payload as BrowserActInput);
-    case "browser.act_check": {
-      const checked = checkActTarget(message.payload as BrowserActInput);
-      return checked instanceof Element ? { ok: true } : checked;
-    }
     default:
       throw new Error("Unsupported content request");
   }
@@ -113,7 +121,6 @@ function actOnElement(input: BrowserActInput): ContentActResult {
   }
 }
 
-// D-0024: the background clicks through CDP, but the same checks still run here first.
 function checkActTarget(input: BrowserActInput): Element | ContentActResult {
   if (!input || !input.snapshotId || !input.elementId || !input.action) {
     throw new Error("browser.act requires snapshotId, elementId, and action");
@@ -137,7 +144,7 @@ function checkActTarget(input: BrowserActInput): Element | ContentActResult {
 function executeAction(element: Element, input: BrowserActInput): void {
   switch (input.action) {
     case "click":
-      (element as HTMLElement).click();
+      clickElement(element as HTMLElement);
       return;
     case "input-text":
       inputText(element, input.text ?? "", input.clearFirst ?? true);
@@ -194,7 +201,66 @@ function toggleElement(element: Element, checked: boolean | undefined): void {
     dispatchInputEvents(element);
     return;
   }
-  (element as HTMLElement).click();
+  clickElement(element as HTMLElement);
+}
+
+// D-0026: element.click() here carries no user activation, so Chrome would block a window.open
+// from the click, and a tab Chrome itself opens comes to the front and activates the whole window.
+// So the extension opens it in a background tab instead: the first window.open within the click's
+// activation (one popup per click, as Chrome allows) and target=_blank links. The background has
+// installed the window.open shim in this frame's main world before the click.
+function clickElement(element: HTMLElement): void {
+  state.newTabUntil = Date.now() + CLICK_ACTIVATION_MS;
+  // Added last, so it runs after the page's own handlers and sees whether they cancelled the link.
+  const onClick = (event: MouseEvent) => {
+    if (event.defaultPrevented) return;
+    const link = event.composedPath().find((node): node is HTMLAnchorElement | HTMLAreaElement =>
+      (node instanceof HTMLAnchorElement || node instanceof HTMLAreaElement) && node.hasAttribute("href"));
+    if (!link || link.hasAttribute("download")) return;
+    const newTab = newTabUrl(link.href, link.target || document.querySelector("base[target]")?.getAttribute("target") || "");
+    if (!newTab) return;
+    event.preventDefault();
+    openInNewTab(newTab);
+  };
+  window.addEventListener("click", onClick);
+  try {
+    element.click();
+  } finally {
+    window.removeEventListener("click", onClick);
+  }
+}
+
+// The URL to open in a new tab, or null when the target is this page or one of its frames, or the
+// URL is not a web page (left to the browser).
+function newTabUrl(rawUrl: string, rawTarget: string): string | null {
+  const target = rawTarget.trim();
+  const lower = target.toLowerCase();
+  if (!target || lower === "_self" || lower === "_parent" || lower === "_top") return null;
+  if (lower !== "_blank") {
+    const name = CSS.escape(target);
+    if (document.querySelector(`iframe[name="${name}"], frame[name="${name}"]`)) return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(rawUrl, document.baseURI);
+  } catch {
+    return null;
+  }
+  return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+}
+
+function parseWindowOpenDetail(detail: unknown): [string, string] {
+  try {
+    const parsed = JSON.parse(String(detail)) as unknown;
+    if (Array.isArray(parsed)) return [String(parsed[0] ?? ""), String(parsed[1] ?? "")];
+  } catch {
+    // Not from the shim.
+  }
+  return ["", ""];
+}
+
+function openInNewTab(url: string): void {
+  void chrome.runtime.sendMessage({ type: "content.open_new_tab", url }).catch(() => undefined);
 }
 
 function dispatchInputEvents(element: Element): void {
