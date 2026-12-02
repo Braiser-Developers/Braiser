@@ -67,7 +67,14 @@ const pages = {
     <script>addEventListener('load', () => setTimeout(() => { document.title = 'Real product title'; }, 30));</script></body></html>`,
   '/late-redirect.html': `<!doctype html><html><head><title>Redirecting</title></head><body>
     <script>addEventListener('load', () => setTimeout(() => location.replace('/next.html'), 100));</script></body></html>`,
-  '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>'
+  '/slow.html': '<!doctype html><html><head><title>Slow page</title></head><body><p>Loaded late SLOW-42</p></body></html>',
+  '/login.html': `<!doctype html><html><head><title>Login</title></head><body>
+    <label for="user">Account</label><input id="user" value="alice">
+    <label for="pw">Password</label><input id="pw" type="password">
+    <label for="shown">Shown password</label><input id="shown" type="text" autocomplete="current-password">
+    <label for="preset">Preset</label><input id="preset" type="password" value="PRESET-SECRET-42">
+    <p>LOGIN-42</p>
+  </body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -312,4 +319,27 @@ test('open_tab and create_tab return the title and URL a page settles on right a
   assert.equal(opened.url, `${origin}/next.html`);
   assert.equal(opened.title, 'Next page');
   assert.equal(opened.loading, false);
+});
+
+test('what is in a password box never shows up in observe, act results or Markdown (D-0032)', async t => {
+  const { bridge, origin } = await setup(t);
+  let snapshot = await openAndObserve(bridge, `${origin}/login.html`, 'LOGIN-42');
+  const secrets = ['TYPED-SECRET-42', 'SHOWN-SECRET-42', 'PRESET-SECRET-42'];
+  const act = (elementId, text) => bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId, action: 'input-text', text });
+
+  const typed = await act(idOf(snapshot.text, /textbox "Password" \[(E\d+)\]/), secrets[0]);
+  assert.equal(typed.ok, true);
+  const shown = await act(idOf(snapshot.text, /textbox "Shown password" \[(E\d+)\]/), secrets[1]);
+  assert.equal(shown.ok, true);
+  for (const result of [typed, shown]) assert.ok(!secrets.some(secret => JSON.stringify(result).includes(secret)));
+
+  snapshot = await bridge.request('browser.observe');
+  t.diagnostic(`\n${snapshot.text}`);
+  for (const secret of secrets) assert.ok(!snapshot.text.includes(secret), `${secret} leaked into observe`);
+  assert.match(snapshot.text, /textbox "Password" \[E\d+\]: \[MASKED\]/);
+  assert.match(snapshot.text, /textbox "Shown password"[^\n]*\[E\d+\]: \[MASKED\]/);
+  assert.match(snapshot.text, /textbox "Account" \[E\d+\]: alice/);
+
+  const page = await bridge.request('page.extract_readable_text');
+  for (const secret of secrets) assert.ok(!JSON.stringify(page).includes(secret), `${secret} leaked into Markdown input`);
 });

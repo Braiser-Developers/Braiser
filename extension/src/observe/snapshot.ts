@@ -1,8 +1,9 @@
 // DOM side of observe: Playwright builds the aria tree, Braiser assigns ids and renders (D-0013, D-0016).
-import { generateAriaTree } from "../vendor/playwright/injected/ariaSnapshot";
+import { generateAriaTree, type AriaSnapshot } from "../vendor/playwright/injected/ariaSnapshot";
 import type { AriaNode } from "../vendor/playwright/isomorphic/ariaSnapshot";
 import { resolveChildFrameIds } from "./frames";
 import { collectActionable, frameTokenFor, hintWords, renderAriaTree } from "./render";
+import { isSecretInput, maskSecrets, secretValues } from "./secrets";
 
 export interface FrameSnapshot {
   text: string;
@@ -14,8 +15,18 @@ function snapshotRoot(): Element {
   return document.body ?? document.documentElement;
 }
 
-export async function buildFrameSnapshot(idPrefix: string): Promise<FrameSnapshot> {
+// D-0032: Playwright puts every input's value into the tree, password boxes included.
+function ariaTreeWithoutSecrets(): AriaSnapshot {
   const snapshot = generateAriaTree(snapshotRoot(), { mode: "ai" });
+  maskSecrets(snapshot.root, node => {
+    const element = node.ref ? snapshot.info.get(node.ref)?.element : undefined;
+    return !!element && isSecretInput(element);
+  }, secretValues(document));
+  return snapshot;
+}
+
+export async function buildFrameSnapshot(idPrefix: string): Promise<FrameSnapshot> {
+  const snapshot = ariaTreeWithoutSecrets();
   const registry = new Map<string, Element>();
   const elementOf = (node: AriaNode) => node.ref ? snapshot.info.get(node.ref)?.element : undefined;
   const nextId = () => `${idPrefix}E${registry.size + 1}`;
@@ -96,5 +107,5 @@ function joinIfOneRow(elements: Element[], texts: string[]): string | undefined 
 }
 
 export function buildFrameInventory(): string[] {
-  return collectActionable(generateAriaTree(snapshotRoot(), { mode: "ai" }).root);
+  return collectActionable(ariaTreeWithoutSecrets().root);
 }

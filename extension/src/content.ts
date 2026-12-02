@@ -3,6 +3,7 @@
 import { isElementVisible } from "./vendor/playwright/injected/domUtils";
 import { setOwnFrameId } from "./observe/frames";
 import { buildFrameInventory, buildFrameSnapshot } from "./observe/snapshot";
+import { SECRET_MASK, isSecretInput } from "./observe/secrets";
 import { CLICK_ACTIVATION_MS, WINDOW_OPEN_EVENT } from "./new-tab";
 import type {
   BrowserActInput,
@@ -84,9 +85,20 @@ function extractReadablePage(): ReadablePage {
   return {
     title: document.title,
     url: location.href,
-    html: document.documentElement.outerHTML,
+    html: htmlWithoutSecrets(),
     text: document.body?.innerText ?? ""
   };
+}
+
+// D-0032: what is typed into a box is not in the HTML, but a value attribute written by the page is.
+function htmlWithoutSecrets(): string {
+  const carriesSecret = (input: Element) => isSecretInput(input) && !!input.getAttribute("value");
+  if (!Array.from(document.querySelectorAll("input[value]")).some(carriesSecret)) return document.documentElement.outerHTML;
+  const clone = document.documentElement.cloneNode(true) as Element;
+  for (const input of Array.from(clone.querySelectorAll("input[value]"))) {
+    if (carriesSecret(input)) input.setAttribute("value", SECRET_MASK);
+  }
+  return clone.outerHTML;
 }
 
 async function observeFrame(input: ContentObserveInput): Promise<FrameSnapshotResult> {

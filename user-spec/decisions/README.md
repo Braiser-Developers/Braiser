@@ -99,3 +99,4 @@
 | [D-0029](0029-truncate-long-urls.md) | 超过 200 字符的网址截短显示 | 有效 |
 | [D-0030](0030-settle-after-load.md) | open_tab、create_tab 在页面加载完后再等一会儿 | 有效 |
 | [D-0031](0031-clean-up-early-materials.md) | 清理早期材料，规则文件升级到当前的 user-spec 模板 | 有效 |
+| [D-0032](0032-mask-password-boxes.md) | 快照和 Markdown 里不出现密码框的内容 | 有效 |

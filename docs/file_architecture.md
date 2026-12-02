@@ -51,6 +51,7 @@ Bridge 页面保持 WebSocket，避免 MV3 service worker 休眠中断长连接�
 | [observe/snapshot.ts](../extension/src/observe/snapshot.ts) | 调用 Playwright 生成无障碍树，分配编号，列出隐藏的文件输入框；为渲染读取元素的 id、class 和排版位置 |
 | [observe/render.ts](../extension/src/observe/render.ts) | 纯函数：输出格式、可操作元素判定、动作前后清单比较 |
 | [observe/frames.ts](../extension/src/observe/frames.ts) | 通过 postMessage 把 `<iframe>` 元素对应到 frame id |
+| [observe/secrets.ts](../extension/src/observe/secrets.ts) | 判断哪些输入框是密码框，把它们的值在无障碍树里换成 `[MASKED]`（D-0032） |
 | [vendor/playwright/injected/ariaSnapshot.ts](../extension/src/vendor/playwright/injected/ariaSnapshot.ts) 等 | 复制的 Playwright 识别代码（v1.65.0，Apache-2.0，见同目录 [LICENSE](../extension/src/vendor/playwright/LICENSE)），不直接修改 |
 | [popup.ts](../extension/src/popup.ts) | 状态 UI、打开 Bridge、手工导出 |
 | [protocol.ts](../extension/src/protocol.ts) | 扩展内部消息类型；网络客户端认证不涉及扩展协议 |

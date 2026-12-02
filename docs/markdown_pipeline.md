@@ -42,7 +42,7 @@ Windows 上的解释器路径是 `.venv-markdown\Scripts\python.exe`。
 
 - UTF-8 HTML。
 - 内容来源是当前页面运行时 DOM。
-- 当前 CLI 使用 `page.extract_readable_text.html` 作为 HTML 来源。
+- 当前 CLI 使用 `page.extract_readable_text.html` 作为 HTML 来源。其中密码框的 `value` 属性已换成 `[MASKED]`（D-0032）。
 
 输出：
 
