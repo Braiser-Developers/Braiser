@@ -30,6 +30,10 @@ Braised 组里的每一个页面都"活着"：作者不会同时看好几个页�
 
 做法见 [D-0033](decisions/0033-live-tabs-without-focus.md)。
 
+## 不用手动打开 Bridge 页
+
+现在扩展连 daemon 要靠 Bridge 页，扩展不会自己打开它。作者问："现在braiser的bridge页面需要我才能打开吗？没法自动打开对吧？"agent 提议去掉 Bridge 页、把连接挪进扩展的后台进程，作者说："加个待办。等我把braiser变成了另一个专门的项目agent维护，再做这个"（2026-12-03）。做法见 [D-0035](decisions/0035-connect-from-background.md)（未实现）。
+
 ## 密码不进对话
 
 作者在页面上输入的密码，不能经过 Braiser 进入 Agent 的上下文（2026-12-02：作者先问"我的密码会被泄露进 LLM 对话里吗"，得知快照会带出密码框里的内容后说"得修一下 braiser"，并提出把 `type=password` 的内容改成 `[MASKED]`）。做法见 [D-0032](decisions/0032-mask-password-boxes.md)。

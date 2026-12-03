@@ -101,3 +101,5 @@
 | [D-0031](0031-clean-up-early-materials.md) | 清理早期材料，规则文件升级到当前的 user-spec 模板 | 有效 |
 | [D-0032](0032-mask-password-boxes.md) | 快照和 Markdown 里不出现密码框的内容 | 有效 |
 | [D-0033](0033-live-tabs-without-focus.md) | Braised 组里的每个标签页都一直"活着"，去掉 Agent 焦点 | 有效 |
+| [D-0034](0034-close-tabs-when-done.md) | 工具说明提示 Agent：任务做完就关掉自己开的标签页 | 有效 |
+| [D-0035](0035-connect-from-background.md) | 去掉 Bridge 页，扩展的后台进程自己连 daemon | 有效（未实现） |

@@ -11,3 +11,5 @@
 ## 以后要做的
 
 ## 定了方案、还没实现的
+
+- 去掉 Bridge 页，扩展的后台进程自己连 daemon，睡眠醒来后自己重连。作者说"等我把braiser变成了另一个专门的项目agent维护，再做这个"（2026-12-03）。详情：[overview.md「不用手动打开 Bridge 页」](user-spec/overview.md)、[D-0035](user-spec/decisions/0035-connect-from-background.md)。

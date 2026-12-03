@@ -52,7 +52,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.create_tab",
-    description: "Create a new tab in the Braised tab group and return its tabId. With a url, returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
+    description: "Create a new tab in the Braised tab group and return its tabId. With a url, returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page. Close the tab with browser.close_tab once the task no longer needs it (see there).",
     inputSchema: {
       type: "object",
       properties: {
@@ -93,7 +93,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.close_tab",
-    description: "Close a Braised tab. Returns the remaining Braised tabs.",
+    description: "Close a Braised tab. Returns the remaining Braised tabs. When a task is done, close the tabs you opened for it: every Braised tab keeps rendering in the background, and Chrome shows its debugging bar while any is open. Leave a tab open only if the author still needs it (a page left for them to check or finish) or a later step will use it.",
     inputSchema: {
       type: "object",
       properties: {

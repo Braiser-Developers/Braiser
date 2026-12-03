@@ -163,7 +163,7 @@ npm run cli -- observe [tabId]   # dom、markdown 等同理；不写 tabId 时�
 - `browser.list_tabs`：列出 `Braised` tab group 中的页面：tabId、标题、URL、是否在 Chrome 前台（`active`）、是否还在加载、是否活着（`live`）；你在提示条上点了"取消"时带 `livePaused: true`。
 - `browser.create_tab`：在 `Braised` tab group 中创建新 tab，返回它的 tabId。默认在后台打开，不切换你眼前的页面；只有需要你看或亲手操作（登录、验证）时，Agent 才传 `active: true`。
 - `browser.open_tab`：在指定 tab 中打开 URL；不带 tabId 时新开一个 tab。
-- `browser.close_tab`：关闭指定 tab，返回剩下的页面。
+- `browser.close_tab`：关闭指定 tab，返回剩下的页面。工具说明提示 Agent：任务做完就关掉自己开的页面，除非你还要看、还要接着操作，或者后面的步骤要用（[D-0034](user-spec/decisions/0034-close-tabs-when-done.md)）。
 - `browser.show_tab`：把指定 tab 和它的窗口切到前台给你看；读页面、操作都不需要它。
 - `browser.download`：通过 Chrome 原生下载管理器下载 URL 到默认下载目录；相对 URL 基于 tabId 指定的页面解析，可选传入默认目录下的文件名。
 - `browser.observe`：返回 tabId 指定页面的缩进大纲（角色、名称、全部文字、表单当前值和状态），可操作元素带编号，iframe 内编号带 `F1` 前缀。格式见 [页面观察与操作](docs/observe_act.md)。
