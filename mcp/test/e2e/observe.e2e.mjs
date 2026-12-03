@@ -2,6 +2,8 @@
 // Not part of `npm test`: run `npm run test:e2e` after `npx playwright-core install chromium`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -74,7 +76,13 @@ const pages = {
     <label for="shown">Shown password</label><input id="shown" type="text" autocomplete="current-password">
     <label for="preset">Preset</label><input id="preset" type="password" value="PRESET-SECRET-42">
     <p>LOGIN-42</p>
-  </body></html>`
+  </body></html>`,
+  // D-0033: like SPAs that render only in an animation frame; a hidden tab never gets one.
+  '/frames.html': `<!doctype html><html><head><title>Frames</title></head><body><p id="out">WAITING-42</p>
+    <button onclick="this.textContent='Frames clicked'">Frames button</button>
+    <script>requestAnimationFrame(() => {
+      document.getElementById('out').textContent = 'PAINTED-42 ' + document.visibilityState + ' focus=' + document.hasFocus();
+    });</script></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -94,6 +102,8 @@ async function setup(t) {
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => server.close());
   const origin = `http://127.0.0.1:${server.address().port}`;
+  // Another site on the same server, for navigations that change the renderer process.
+  const otherOrigin = `http://localhost:${server.address().port}`;
 
   const daemon = new BraiserDaemon({ extensionPort: 0, clientPort: 0, localToken, remoteToken });
   await daemon.ready;
@@ -108,15 +118,35 @@ async function setup(t) {
     await writeFile(target, (await readFile(target, 'utf8')).replaceAll('127.0.0.1:17832', `127.0.0.1:${daemon.ports.extension}`));
   }
 
-  const context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
-    channel: 'chromium', headless: true,
-    // D-0024: Playwright turns the popup blocker off by default; keep it on, as in the author's Chrome.
-    ignoreDefaultArgs: ['--disable-popup-blocking'],
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
-  });
+  // D-0033: started by hand and attached with noDefaults, because Playwright's own launch emulates focus
+  // on every page, which keeps background tabs rendering. Here, as in the author's Chrome, a background
+  // tab is hidden unless Braiser keeps it live. D-0024: the popup blocker stays on, as in the author's Chrome.
+  const browserProcess = spawn(chromium.executablePath(), [
+    '--headless', `--user-data-dir=${path.join(dir, 'profile')}`, '--remote-debugging-port=0',
+    '--no-first-run', '--no-default-browser-check', '--disable-search-engine-choice-screen',
+    `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, 'about:blank'
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Chrome keeps writing to its profile until it exits, so remove the directory afterwards.
-  t.after(async () => { await context.close(); await rm(dir, { recursive: true, force: true }); });
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+  t.after(async () => {
+    if (browserProcess.exitCode === null) { browserProcess.kill(); await once(browserProcess, 'exit'); }
+    await rm(dir, { recursive: true, force: true });
+  });
+  const endpoint = await new Promise((resolve, reject) => {
+    let output = '';
+    browserProcess.stderr.on('data', chunk => {
+      if (output.length > 100000) return;
+      output += chunk;
+      const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
+      if (match) resolve(match[1]);
+    });
+    browserProcess.once('exit', code => reject(new Error(`Chrome exited with ${code}:\n${output}`)));
+  });
+  const browser = await chromium.connectOverCDP(endpoint, { noDefaults: true });
+  t.after(() => browser.close());
+  const context = browser.contexts()[0];
+  // Chrome's own component extensions have service workers too.
+  const isBraiser = worker => worker.url().endsWith('/dist/background.js');
+  const worker = context.serviceWorkers().find(isBraiser) ?? await context.waitForEvent('serviceworker', { predicate: isBraiser });
   const bridgePage = await context.newPage();
   await bridgePage.goto(`chrome-extension://${new URL(worker.url()).host}/debug.html`);
 
@@ -128,16 +158,17 @@ async function setup(t) {
     if (status.extensionConnected && status.versions?.extension) break;
     await new Promise(r => setTimeout(r, 100));
   }
-  return { bridge, origin, worker };
+  return { bridge, origin, otherOrigin, worker };
 }
 
+// D-0033: tabs stay in the background; the result carries the tabId for later reads.
 async function openAndObserve(bridge, url, expected) {
-  await bridge.request('browser.create_tab', { url, active: true });
+  const { tabId } = await bridge.request('browser.create_tab', { url });
   let last;
   for (let i = 0; i < 50; i++) {
     try {
-      const snapshot = await bridge.request('browser.observe');
-      if (snapshot.text.includes(expected)) return snapshot;
+      const snapshot = await bridge.request('browser.observe', { tabId });
+      if (snapshot.text.includes(expected)) return { ...snapshot, tabId };
       last = snapshot.text;
     } catch (error) {
       last = String(error);
@@ -160,6 +191,7 @@ test('observe shows current form state, shadow DOM, iframes and full text; act r
   assert.deepEqual(versions.extension, versions.latest.extension);
 
   let snapshot = await openAndObserve(bridge, `${origin}/form.html`, 'FRAME-42');
+  const { tabId } = snapshot;
   let text = snapshot.text;
   t.diagnostic(`\n${text}`);
 
@@ -194,7 +226,7 @@ test('observe shows current form state, shadow DOM, iframes and full text; act r
   assert.equal(frameClick.ok, true);
   assert.deepEqual(frameClick.changes.added, ['button "Frame clicked"']);
 
-  snapshot = await bridge.request('browser.observe');
+  snapshot = await bridge.request('browser.observe', { tabId });
   text = snapshot.text;
   assert.match(text, /textbox "Token name"(?: \[active\])? \[E\d+\]: my token/);
   assert.match(text, /option "7 days" \[selected\]/);
@@ -222,15 +254,14 @@ test('creating the Braised group keeps a background tab in the background (D-001
   const created = await bridge.request('browser.create_tab', { url: `${origin}/next.html`, active: false });
   assert.equal(created.active, false);
   const list = await bridge.request('browser.list_tabs');
-  assert.equal(list.tabs.length, 1);
-  assert.equal(list.focusedTabId, created.tabId);
+  assert.deepEqual(list.tabs.map(tab => tab.tabId), [created.tabId]);
 
-  // D-0020: without the parameter, tabs also stay in the background; only the agent focus moves.
+  // D-0020: without the parameter, tabs also stay in the background.
   const second = await bridge.request('browser.create_tab', { url: `${origin}/docs` });
   assert.equal(second.active, false);
-  const switched = await bridge.request('browser.switch_tab', { tabId: created.tabId });
-  assert.equal(switched.active, false);
-  assert.equal((await bridge.request('browser.list_tabs')).focusedTabId, created.tabId);
+  // D-0033: showing a tab to the author is the only thing that brings it to the front.
+  const shown = await bridge.request('browser.show_tab', { tabId: created.tabId });
+  assert.equal(shown.active, true);
 });
 
 test('open_tab and create_tab return after the new page has loaded, so the next read sees it (D-0022)', async t => {
@@ -239,24 +270,25 @@ test('open_tab and create_tab return after the new page has loaded, so the next 
   assert.equal(first.loading, false);
   assert.equal(first.title, 'Next page');
 
-  const opened = await bridge.request('browser.open_tab', { url: `${origin}/slow.html` });
+  const opened = await bridge.request('browser.open_tab', { tabId: first.tabId, url: `${origin}/slow.html` });
+  assert.equal(opened.tabId, first.tabId);
   assert.equal(opened.url, `${origin}/slow.html`);
   assert.equal(opened.loading, false);
   assert.equal(opened.title, 'Slow page');
-  const page = await bridge.request('page.extract_readable_text');
+  const page = await bridge.request('page.extract_readable_text', { tabId: first.tabId });
   assert.equal(page.url, `${origin}/slow.html`);
   assert.ok(page.text.includes('SLOW-42'), `read the previous page instead:\n${page.text}`);
 
   const created = await bridge.request('browser.create_tab', { url: `${origin}/slow.html?again` });
   assert.equal(created.loading, false);
-  const snapshot = await bridge.request('browser.observe');
+  const snapshot = await bridge.request('browser.observe', { tabId: created.tabId });
   assert.ok(snapshot.text.includes('SLOW-42'), snapshot.text);
 });
 
 test('what a click opens goes to a background tab, one popup per click, and nothing comes to the front (D-0026)', async t => {
   const { bridge, origin, worker } = await setup(t);
-  await bridge.request('browser.create_tab', { url: `${origin}/cards.html`, active: false });
-  const snapshot = await bridge.request('browser.observe');
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/cards.html`, active: false });
+  const snapshot = await bridge.request('browser.observe', { tabId });
   const text = snapshot.text;
   assert.ok(text.includes('CARD-42'), text);
   // Chrome activating a tab it opened is what pulls the author to the browser's window.
@@ -282,14 +314,15 @@ test('what a click opens goes to a background tab, one popup per click, and noth
   assert.deepEqual(await worker.evaluate(() => globalThis.e2eActivated), [], 'no tab was ever brought to the front');
 });
 
-test('open_tab without any Braised tab creates one instead of failing (D-0025)', async t => {
+test('open_tab without a tabId opens a new Braised tab, also when there is none yet (D-0025, D-0033)', async t => {
   const { bridge, origin } = await setup(t);
   const opened = await bridge.request('browser.open_tab', { url: `${origin}/next.html` });
   assert.equal(opened.title, 'Next page');
   assert.equal(opened.active, false, 'stays in the background like create_tab');
+  const again = await bridge.request('browser.open_tab', { url: `${origin}/docs` });
+  assert.notEqual(again.tabId, opened.tabId);
   const list = await bridge.request('browser.list_tabs');
-  assert.equal(list.tabs.length, 1);
-  assert.equal(list.focusedTabId, opened.tabId);
+  assert.deepEqual(list.tabs.map(tab => tab.tabId).sort(), [opened.tabId, again.tabId].sort());
 });
 
 test('unnamed buttons get a hint from their own and inner id and class names (D-0027)', async t => {
@@ -333,13 +366,68 @@ test('what is in a password box never shows up in observe, act results or Markdo
   assert.equal(shown.ok, true);
   for (const result of [typed, shown]) assert.ok(!secrets.some(secret => JSON.stringify(result).includes(secret)));
 
-  snapshot = await bridge.request('browser.observe');
+  const { tabId } = snapshot;
+  snapshot = await bridge.request('browser.observe', { tabId });
   t.diagnostic(`\n${snapshot.text}`);
   for (const secret of secrets) assert.ok(!snapshot.text.includes(secret), `${secret} leaked into observe`);
   assert.match(snapshot.text, /textbox "Password" \[E\d+\]: \[MASKED\]/);
   assert.match(snapshot.text, /textbox "Shown password"[^\n]*\[E\d+\]: \[MASKED\]/);
   assert.match(snapshot.text, /textbox "Account" \[E\d+\]: alice/);
 
-  const page = await bridge.request('page.extract_readable_text');
+  const page = await bridge.request('page.extract_readable_text', { tabId });
   for (const secret of secrets) assert.ok(!JSON.stringify(page).includes(secret), `${secret} leaked into Markdown input`);
+});
+
+test('every Braised tab is live: it renders in the background, and tabs are used side by side (D-0033)', async t => {
+  const { bridge, origin, otherOrigin, worker } = await setup(t);
+  // Playwright attaches to every page itself, so whether Braiser's session is there shows in the page.
+  const tabInfo = id => worker.evaluate(async tabId => {
+    const tab = await chrome.tabs.get(tabId);
+    const [{ result: visibility }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => document.visibilityState });
+    return { active: tab.active, muted: tab.mutedInfo.muted, visibility };
+  }, id);
+
+  // A page that renders only in an animation frame shows its content although it stays in the background.
+  const frames = await bridge.request('browser.create_tab', { url: `${origin}/frames.html` });
+  assert.equal(frames.active, false);
+  assert.equal(frames.live, true);
+  const framesText = (await bridge.request('browser.observe', { tabId: frames.tabId })).text;
+  t.diagnostic(`\n${framesText}`);
+  assert.match(framesText, /PAINTED-42 visible focus=true/);
+  assert.deepEqual(await tabInfo(frames.tabId), { active: false, muted: true, visibility: 'visible' });
+
+  // The tab stays live across a navigation to another site (a new renderer process).
+  const moved = await bridge.request('browser.open_tab', { tabId: frames.tabId, url: `${otherOrigin}/frames.html?moved` });
+  assert.equal(moved.live, true);
+  assert.match((await bridge.request('page.extract_readable_text', { tabId: frames.tabId })).text, /PAINTED-42 visible focus=true/);
+
+  // Two tabs observed at once; the first snapshot still works after the second tab was observed.
+  const form = await bridge.request('browser.create_tab', { url: `${origin}/form.html` });
+  const [framesSnapshot, formSnapshot] = await Promise.all([
+    bridge.request('browser.observe', { tabId: frames.tabId }),
+    bridge.request('browser.observe', { tabId: form.tabId })
+  ]);
+  assert.notEqual(framesSnapshot.snapshotId, formSnapshot.snapshotId);
+  const [framesClick, formClick] = await Promise.all([
+    bridge.request('browser.act', { snapshotId: framesSnapshot.snapshotId, elementId: idOf(framesSnapshot.text, /button "Frames button" \[(E\d+)\]/), action: 'click' }),
+    bridge.request('browser.act', { snapshotId: formSnapshot.snapshotId, elementId: idOf(formSnapshot.text, /button "Open dialog" \[(E\d+)\]/), action: 'click' })
+  ]);
+  assert.deepEqual(framesClick.changes.added, ['button "Frames clicked"']);
+  assert.deepEqual(formClick.changes.added.sort(), ['button "Cancel"', 'button "Confirm"']);
+
+  // Reads name their tab; there is no default.
+  await assert.rejects(bridge.request('browser.observe', {}), /requires an integer tabId/);
+  const listed = await bridge.request('browser.list_tabs');
+  assert.ok(listed.tabs.every(tab => tab.live && !tab.active), JSON.stringify(listed));
+  assert.equal(listed.livePaused, undefined);
+
+  // A tab the author drags out of the group is theirs again: no debugger, no mute.
+  await worker.evaluate(tabId => chrome.tabs.ungroup(tabId), form.tabId);
+  await bridge.request('browser.list_tabs');
+  assert.deepEqual(await tabInfo(form.tabId), { active: false, muted: false, visibility: 'hidden' });
+
+  // Showing a tab to the author unmutes it.
+  await bridge.request('browser.show_tab', { tabId: frames.tabId });
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.deepEqual(await tabInfo(frames.tabId), { active: true, muted: false, visibility: 'visible' });
 });

@@ -58,3 +58,4 @@
 | agent-browser | [精简快照与 token 说法](agent-browser.md) | — |
 | browser-use | [页面表示方式](browser-use.md) | — |
 | Stagehand | [act/observe/extract](Stagehand.md) | — |
+| Chrome 后台标签页 | [不渲染的现象、焦点模拟、调试器与 Playwright 的默认设置](Chrome-background-tabs.md) | — |

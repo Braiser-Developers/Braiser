@@ -97,10 +97,10 @@ test('remote boundaries are enforced by both MCP and daemon, local tools still w
     respond(extension, request, { result: request.type });
   });
   const remoteNames = toolsForMode('remote').map(tool => tool.name);
-  for (const name of ['browser.upload', 'browser.download', 'page.save_current_page', 'debug.inject_js', 'debug.cdp_command']) {
+  for (const name of ['browser.upload', 'browser.download', 'page.save_page', 'debug.inject_js', 'debug.cdp_command']) {
     assert.equal(remoteNames.includes(name), false);
     await assert.rejects(callTool(name, f.remote, {}, 'remote'), /unavailable/);
-    if (name !== 'page.save_current_page') await assert.rejects(f.remote.request(name, {}), /unavailable/);
+    if (name !== 'page.save_page') await assert.rejects(f.remote.request(name, {}), /unavailable/);
   }
   assert.deepEqual(seen, []);
   for (const name of ['browser.observe', 'browser.act', 'browser.list_tabs', 'page.extract_readable_text']) {
@@ -203,7 +203,7 @@ test('real MCP stdio lists restricted tools, relays observation and reports offl
   t.after(() => client.close());
   await client.connect(transport);
   assert.equal((await client.listTools()).tools.some(tool => tool.name === 'browser.upload'), false);
-  const result = await client.callTool({ name: 'browser.observe', arguments: {} });
+  const result = await client.callTool({ name: 'browser.observe', arguments: { tabId: 1 } });
   assert.equal(JSON.parse(result.content[0].text).snapshotId, 'S1');
   await assert.rejects(client.callTool({ name: 'debug.inject_js', arguments: { script: '1' } }), /unavailable/);
   await f.daemon.close();

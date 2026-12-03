@@ -1,13 +1,13 @@
 # 页面观察、操作与正文读取
 
-设计依据：[D-0013](../user-spec/decisions/0013-playwright-recognition-layer.md)（识别照搬 Playwright）、[D-0016](../user-spec/decisions/0016-observe-output-format.md)（输出格式与 iframe）、[D-0017](../user-spec/decisions/0017-lossless-snapshot-compaction.md)（无损压缩）、[D-0027](../user-spec/decisions/0027-hint-for-unnamed-elements.md)（无名元素的提示）、[D-0028](../user-spec/decisions/0028-join-text-pieces-on-one-line.md)（一行的文字碎片）、[D-0029](../user-spec/decisions/0029-truncate-long-urls.md)（长网址截短）、[D-0014](../user-spec/decisions/0014-lean-action-result.md)（动作结果）、[D-0026](../user-spec/decisions/0026-open-new-tabs-from-clicks-in-background.md)（点击打开的新标签页）、[D-0022](../user-spec/decisions/0022-wait-for-navigation.md) 和 [D-0030](../user-spec/decisions/0030-settle-after-load.md)（打开页面时等加载）、[D-0032](../user-spec/decisions/0032-mask-password-boxes.md)（密码框）。改动 [snapshot.ts](../extension/src/observe/snapshot.ts)、[secrets.ts](../extension/src/observe/secrets.ts)、[render.ts](../extension/src/observe/render.ts) 或 [frames.ts](../extension/src/observe/frames.ts) 时，同步更新本文。
+设计依据：[D-0013](../user-spec/decisions/0013-playwright-recognition-layer.md)（识别照搬 Playwright）、[D-0016](../user-spec/decisions/0016-observe-output-format.md)（输出格式与 iframe）、[D-0017](../user-spec/decisions/0017-lossless-snapshot-compaction.md)（无损压缩）、[D-0027](../user-spec/decisions/0027-hint-for-unnamed-elements.md)（无名元素的提示）、[D-0028](../user-spec/decisions/0028-join-text-pieces-on-one-line.md)（一行的文字碎片）、[D-0029](../user-spec/decisions/0029-truncate-long-urls.md)（长网址截短）、[D-0014](../user-spec/decisions/0014-lean-action-result.md)（动作结果）、[D-0026](../user-spec/decisions/0026-open-new-tabs-from-clicks-in-background.md)（点击打开的新标签页）、[D-0022](../user-spec/decisions/0022-wait-for-navigation.md) 和 [D-0030](../user-spec/decisions/0030-settle-after-load.md)（打开页面时等加载）、[D-0032](../user-spec/decisions/0032-mask-password-boxes.md)（密码框）、[D-0033](../user-spec/decisions/0033-live-tabs-without-focus.md)（活着的标签页、按 tabId 读）。改动 [snapshot.ts](../extension/src/observe/snapshot.ts)、[secrets.ts](../extension/src/observe/secrets.ts)、[render.ts](../extension/src/observe/render.ts) 或 [frames.ts](../extension/src/observe/frames.ts) 时，同步更新本文。
 
 ## 链路
 
-1. background 找到 Braised 标签组的焦点页面，先在所有 frame 里探测 content script，只给缺少的 frame 注入 `dist/content.js`（esbuild 打包的经典脚本，见 [D-0015](../user-spec/decisions/0015-extension-bundling-and-e2e.md)）。
+1. background 找到请求里 `tabId` 指定的 Braised 标签页（必须带，没有默认；D-0033），先在所有 frame 里探测 content script，只给缺少的 frame 注入 `dist/content.js`（esbuild 打包的经典脚本，见 [D-0015](../user-spec/decisions/0015-extension-bundling-and-e2e.md)）。
 2. background 告诉每个 frame 它自己的 frame id，然后向每个 frame 发 observe。所有发往 content script 的消息都指定 `frameId`。
 3. 每个 frame 用 Playwright 的 `generateAriaTree(document.body, { mode: "ai" })` 生成无障碍树；[secrets.ts](../extension/src/observe/secrets.ts) 把密码框的值换成 `[MASKED]`（D-0032，inventory 也一样），再由 [render.ts](../extension/src/observe/render.ts) 渲染。遇到 iframe 时，父 frame 通过 postMessage 询问子窗口的 frame id（[frames.ts](../extension/src/observe/frames.ts)），在输出里留占位符。
-4. background 把各 frame 的输出按占位符拼接，记录本次快照的编号和 frame 前缀（存在 `chrome.storage.session`，service worker 重启后仍可用），返回 `{ snapshotId, format: "braiser-aria", text, meta }`。
+4. background 把各 frame 的输出按占位符拼接，记录本次快照的编号、所属标签页和 frame 前缀（存在 `chrome.storage.session`，每个标签页一份，service worker 重启后仍可用；快照编号全局递增），返回 `{ snapshotId, format: "braiser-aria", text, meta }`。
 
 ## 识别层（Playwright v1.65.0）
 
@@ -53,7 +53,7 @@
 
 ## browser.act
 
-1. background 按编号前缀找到 frame，确认快照编号是当前的、目标页面仍是焦点页面。
+1. background 在各标签页的最新快照里找到这个快照编号，由它得到标签页（act 和 upload 不带 tabId），按编号前缀找到 frame，并确认这个标签页还在 Braised 组里。
 2. 动作前在所有 frame 收集一份"角色 + 名称"清单。
 3. 目标 frame 执行动作：确认元素仍在文档中（含 shadow DOM）、可见、未禁用。
 
@@ -102,4 +102,4 @@
 ## 测试
 
 - `npm test` 包含 [render.test.mjs](../extension/test/render.test.mjs)：渲染格式、编号规则、行内处理、清单比较。
-- `npm run test:e2e` 运行 [observe.e2e.mjs](../mcp/test/e2e/observe.e2e.mjs)：在 Chromium 里加载扩展，经真实 daemon 验证表单当前值、shadow DOM、iframe、长文字、动作结果、上传和跳转，以及点击打开的新标签页在后台、无名元素的提示、文字碎片按排版合并、打开页面时等加载，还有密码框的内容不出现在快照、动作结果和 Markdown 里（D-0032）。测试打开了 Chrome 的弹窗拦截（Playwright 默认关掉它）。需要先 `npx playwright-core install chromium`。
+- `npm run test:e2e` 运行 [observe.e2e.mjs](../mcp/test/e2e/observe.e2e.mjs)：在 Chromium 里加载扩展，经真实 daemon 验证表单当前值、shadow DOM、iframe、长文字、动作结果、上传和跳转，以及点击打开的新标签页在后台、无名元素的提示、文字碎片按排版合并、打开页面时等加载，还有密码框的内容不出现在快照、动作结果和 Markdown 里（D-0032），以及后台标签页照常渲染、几个标签页同时操作（D-0033）。测试自己启动 Chromium，再用 Playwright 的 `connectOverCDP` 加 `noDefaults: true` 连上：Playwright 自己启动时会关掉弹窗拦截，还会对每个页面发焦点模拟，让后台标签页始终可见，和作者的 Chrome 不一样。需要先 `npx playwright-core install chromium`。

@@ -5,7 +5,6 @@ import { stat } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import type { ExtensionBridge } from "./websocket.js";
 import type {
-  ActiveTabInfo,
   BrowserActInput,
   BrowserActResult,
   BrowserCloseTabInput,
@@ -13,7 +12,7 @@ import type {
   BrowserDownloadInput,
   BrowserDownloadResult,
   BrowserOpenTabInput,
-  BrowserSwitchTabInput,
+  BrowserShowTabInput,
   BrowserTabInfo,
   BrowserTabList,
   BrowserUploadFile,
@@ -25,7 +24,8 @@ import type {
   DebugInjectJsInput,
   DebugInjectJsResult,
   PageSnapshot,
-  ReadablePage
+  ReadablePage,
+  TabTarget
 } from "./protocol.js";
 import { readablePageToMarkdown } from "./markdown.js";
 import { savePage } from "./storage.js";
@@ -42,17 +42,8 @@ export const tools: Tool[] = [
     }
   },
   {
-    name: "browser.get_active_tab",
-    description: "Get the currently focused tab in the Braised tab group. All observation and action tools target this tab. loading: true means the tab is still loading its document.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false
-    }
-  },
-  {
     name: "browser.list_tabs",
-    description: "List tabs in the Braised tab group and identify the current agent focus tab.",
+    description: "List tabs in the Braised tab group. Reads and debug tools take one of these tabIds; act and upload work on the tab their snapshot came from, so several tabs can be used side by side. active: the tab is the one Chrome shows in its window. loading: still loading its document. live: Braiser keeps the tab rendering as if it were in front (requestAnimationFrame runs, the page counts as visible and focused) while it stays in the background; Chrome then shows a bar saying Braiser is debugging the browser. livePaused: true means the author dismissed that bar, so tabs are no longer live until the extension reloads, and pages that wait for visibility may not render.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -61,7 +52,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.create_tab",
-    description: "Create a new tab in the Braised tab group and make it the agent focus tab. With a url, returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
+    description: "Create a new tab in the Braised tab group and return its tabId. With a url, returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
     inputSchema: {
       type: "object",
       properties: {
@@ -71,7 +62,7 @@ export const tools: Tool[] = [
         },
         active: {
           type: "boolean",
-          description: "Whether to also show the tab in Chrome. Defaults to false: the tab opens in the background and the author's view does not change. Only pass true when the page does not work in a background tab (content that loads only when visible, stalled timers) or the author must act on it (login, 2FA, captcha); true also brings the Chrome window to the front."
+          description: "Whether to also show the tab in Chrome. Defaults to false: the tab opens in the background and the author's view does not change. Only pass true when the author must see or act on the page (login, 2FA, captcha); true also brings the Chrome window to the front. Background Braised tabs render as if in front (live: true), so pages that load only when visible work without it."
         }
       },
       additionalProperties: false
@@ -79,13 +70,13 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.open_tab",
-    description: "Open a URL in a Braised tab. Defaults to the current agent focus tab when tabId is omitted; if there is no Braised tab yet, a new one is created. Returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
+    description: "Open a URL in the Braised tab tabId, or in a new Braised tab when tabId is omitted (then the same as browser.create_tab). Returns after the page has loaded and settled for a moment, following a redirect that starts right after loading, so the title and URL are final (waits up to 15 s; loading: true in the result means it was still loading), so the next read sees the new page.",
     inputSchema: {
       type: "object",
       properties: {
         tabId: {
           type: "number",
-          description: "Target tab id from browser.list_tabs or browser.get_active_tab."
+          description: "Tab id from browser.list_tabs or browser.create_tab. Omit to open a new tab."
         },
         url: {
           type: "string",
@@ -93,7 +84,7 @@ export const tools: Tool[] = [
         },
         active: {
           type: "boolean",
-          description: "Whether to also show the tab in Chrome. Defaults to false: whether the tab is in front does not change. Only pass true when the page does not work in a background tab (content that loads only when visible, stalled timers) or the author must act on it (login, 2FA, captcha); true also brings the Chrome window to the front."
+          description: "Whether to also show the tab in Chrome. Defaults to false: whether the tab is in front does not change. Only pass true when the author must see or act on the page (login, 2FA, captcha); true also brings the Chrome window to the front. Background Braised tabs render as if in front (live: true), so pages that load only when visible work without it."
         }
       },
       required: ["url"],
@@ -102,31 +93,28 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.close_tab",
-    description: "Close a Braised tab. Defaults to the current agent focus tab when tabId is omitted.",
+    description: "Close a Braised tab. Returns the remaining Braised tabs.",
     inputSchema: {
       type: "object",
       properties: {
         tabId: {
           type: "number",
-          description: "Target tab id from browser.list_tabs or browser.get_active_tab."
+          description: "Tab id from browser.list_tabs or browser.create_tab."
         }
       },
+      required: ["tabId"],
       additionalProperties: false
     }
   },
   {
-    name: "browser.switch_tab",
-    description: "Switch the agent focus to a tab in the Braised tab group. Later MCP reads and actions target this tab.",
+    name: "browser.show_tab",
+    description: "Show a Braised tab to the author: bring it and its Chrome window to the front. Only for when the author must see or act on the page (login, 2FA, captcha). Reading and acting never need it.",
     inputSchema: {
       type: "object",
       properties: {
         tabId: {
           type: "number",
-          description: "Target tab id from browser.list_tabs or browser.get_active_tab."
-        },
-        activate: {
-          type: "boolean",
-          description: "Whether to also show the tab in Chrome. Defaults to false: only the agent focus moves. Only pass true when the page does not work in a background tab (content that loads only when visible, stalled timers) or the author must act on it (login, 2FA, captcha); true also brings the Chrome window to the front."
+          description: "Tab id from browser.list_tabs or browser.create_tab."
         }
       },
       required: ["tabId"],
@@ -135,13 +123,17 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.download",
-    description: "Download a URL with Chrome's native download manager into the browser's default downloads directory. Relative URLs resolve against the current agent focus tab.",
+    description: "Download a URL with Chrome's native download manager into the browser's default downloads directory. Relative URLs resolve against the page of tabId.",
     inputSchema: {
       type: "object",
       properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id whose page a relative url resolves against. Not needed for absolute URLs."
+        },
         url: {
           type: "string",
-          description: "URL to download. May be absolute or relative to the current agent focus tab."
+          description: "URL to download. Absolute, or relative to the page of tabId."
         },
         filename: {
           type: "string",
@@ -163,16 +155,22 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.observe",
-    description: "Observe the current agent focus tab in the Braised tab group. Returns the whole page as an indented accessibility outline in the text field: roles, accessible names, all text, current form values and states such as [checked] or [expanded], including shadow DOM and iframes. Password boxes show [MASKED] instead of their value. Actionable elements carry ids such as [E12] (F1E3 inside an iframe); prose is written inline as [link text](E12 /url) and simple table rows as cells separated by |. URL shorthand: same-site URLs show only the path, ~ stands for the path given in the 'url alias' line, and =E12 means the same URL as element E12 (as a URL suffix it stands for that element's URL). A URL longer than 200 characters shows only its domain, path and the start of its query, ending in …(+N) for the N characters left out; clicking the element reports the full URL (in newTabs, or as url after navigating). An actionable element with no name and no text may carry hint=\"...\": readable words from its id and class names (for example hint=\"addCart\"), a guess at its purpose, not page text. Use these ids with browser.act. If the tab is still loading, waits for it first (up to 15 s).",
+    description: "Observe a tab in the Braised tab group. Returns the whole page as an indented accessibility outline in the text field: roles, accessible names, all text, current form values and states such as [checked] or [expanded], including shadow DOM and iframes. Password boxes show [MASKED] instead of their value. Actionable elements carry ids such as [E12] (F1E3 inside an iframe); prose is written inline as [link text](E12 /url) and simple table rows as cells separated by |. URL shorthand: same-site URLs show only the path, ~ stands for the path given in the 'url alias' line, and =E12 means the same URL as element E12 (as a URL suffix it stands for that element's URL). A URL longer than 200 characters shows only its domain, path and the start of its query, ending in …(+N) for the N characters left out; clicking the element reports the full URL (in newTabs, or as url after navigating). An actionable element with no name and no text may carry hint=\"...\": readable words from its id and class names (for example hint=\"addCart\"), a guess at its purpose, not page text. Use these ids with browser.act. Each tab keeps its own latest snapshot, so snapshots of different tabs can be used side by side. If the tab is still loading, waits for it first (up to 15 s).",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        }
+      },
+      required: ["tabId"],
       additionalProperties: false
     }
   },
   {
     name: "browser.act",
-    description: "Act on an element from the latest browser.observe snapshot by snapshotId and elementId. If a click opens a new tab (a target=_blank link, or window.open from the click handler; like a real click, at most one popup per click), Braiser opens it in a background tab of the Braised group and reports it in newTabs. That tab has no window.opener, so login popups that report back to the opener do not work; ask the user to log in. Returns ok plus coarse changes only: whether the page navigated, new URL or title, new tabs, downloads, and actionable elements that appeared or disappeared (role and name, capped). It never returns page text; call browser.observe when details are needed. snapshotValid tells whether ids from this snapshot can still be used.",
+    description: "Act on an element from a tab's latest browser.observe snapshot by snapshotId and elementId; the snapshot names the tab. If a click opens a new tab (a target=_blank link, or window.open from the click handler; like a real click, at most one popup per click), Braiser opens it in a background tab of the Braised group and reports it in newTabs. That tab has no window.opener, so login popups that report back to the opener do not work; ask the author to log in. Returns ok plus coarse changes only: whether the page navigated, new URL or title, new tabs, downloads, and actionable elements that appeared or disappeared (role and name, capped). It never returns page text; call browser.observe when details are needed. snapshotValid tells whether ids from this snapshot can still be used.",
     inputSchema: {
       type: "object",
       properties: {
@@ -218,7 +216,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.upload",
-    description: "Set one or more local files on an input[type=file] from the latest browser.observe snapshot. Returns as soon as the files are selected; it does not wait for the website to finish uploading or processing them. Call browser.observe again to determine progress or completion.",
+    description: "Set one or more local files on an input[type=file] from a tab's latest browser.observe snapshot; the snapshot names the tab. Returns as soon as the files are selected; it does not wait for the website to finish uploading or processing them. Call browser.observe again to determine progress or completion.",
     inputSchema: {
       type: "object",
       properties: {
@@ -245,25 +243,33 @@ export const tools: Tool[] = [
   },
   {
     name: "debug.inject_js",
-    description: "For debug purpose only: directly inject JavaScript into the current agent focus Braised page and return a JSON-serializable result.",
+    description: "For debug purpose only: directly inject JavaScript into a Braised page and return a JSON-serializable result.",
     inputSchema: {
       type: "object",
       properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        },
         script: {
           type: "string",
           description: "JavaScript function body to run in the page MAIN world. Use return to send back a JSON-serializable value."
         }
       },
-      required: ["script"],
+      required: ["tabId", "script"],
       additionalProperties: false
     }
   },
   {
     name: "debug.cdp_command",
-    description: "For debug purpose only: send a Chrome DevTools Protocol command to the current agent focus Braised tab and return a JSON-serializable result.",
+    description: "For debug purpose only: send a Chrome DevTools Protocol command to a Braised tab and return a JSON-serializable result. A live tab keeps one session, so settings a command changes (for example Emulation) stay until the tab closes; on a tab that is not live they reset right after the command.",
     inputSchema: {
       type: "object",
       properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        },
         method: {
           type: "string",
           description: "CDP method name, such as DOMSnapshot.captureSnapshot."
@@ -273,25 +279,37 @@ export const tools: Tool[] = [
           description: "Optional CDP command parameters."
         }
       },
-      required: ["method"],
+      required: ["tabId", "method"],
       additionalProperties: false
     }
   },
   {
     name: "page.extract_readable_text",
-    description: "Extract the current agent focus tab in the Braised tab group and return Markdown in the text field. If the tab is still loading, waits for it first (up to 15 s).",
+    description: "Extract a tab in the Braised tab group and return Markdown in the text field. If the tab is still loading, waits for it first (up to 15 s).",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        }
+      },
+      required: ["tabId"],
       additionalProperties: false
     }
   },
   {
-    name: "page.save_current_page",
-    description: "Extract the current agent focus tab in the Braised tab group and save it locally as Markdown.",
+    name: "page.save_page",
+    description: "Extract a tab in the Braised tab group and save it locally as Markdown.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        }
+      },
+      required: ["tabId"],
       additionalProperties: false
     }
   }
@@ -321,9 +339,6 @@ export async function callTool(
       }
     }
 
-    case "browser.get_active_tab":
-      return bridge.request<ActiveTabInfo>("browser.get_active_tab");
-
     case "browser.list_tabs":
       return bridge.request<BrowserTabList>("browser.list_tabs");
 
@@ -336,14 +351,14 @@ export async function callTool(
     case "browser.close_tab":
       return bridge.request<BrowserTabList>("browser.close_tab", assertBrowserCloseTabInput(args));
 
-    case "browser.switch_tab":
-      return bridge.request<BrowserTabInfo>("browser.switch_tab", assertBrowserSwitchTabInput(args));
+    case "browser.show_tab":
+      return bridge.request<BrowserTabInfo>("browser.show_tab", assertBrowserShowTabInput(args));
 
     case "browser.download":
       return bridge.request<BrowserDownloadResult>("browser.download", assertBrowserDownloadInput(args));
 
     case "browser.observe":
-      return bridge.request<PageSnapshot>("browser.observe");
+      return bridge.request<PageSnapshot>("browser.observe", assertTabTarget(args, name));
 
     case "browser.act":
       return bridge.request<BrowserActResult>("browser.act", assertBrowserActInput(args));
@@ -362,10 +377,10 @@ export async function callTool(
       return bridge.request<DebugCdpCommandResult>("debug.cdp_command", assertDebugCdpCommandInput(args));
 
     case "page.extract_readable_text":
-      return extractReadableText(bridge);
+      return extractReadableText(bridge, assertTabTarget(args, name));
 
-    case "page.save_current_page":
-      return saveCurrentPage(bridge);
+    case "page.save_page":
+      return savePageLocally(bridge, assertTabTarget(args, name));
 
     default:
       throw new Error(`Unknown tool: ${name}`);
@@ -415,21 +430,20 @@ function assertBrowserOpenTabInput(args: Record<string, unknown>): BrowserOpenTa
   };
 }
 
-function assertBrowserCloseTabInput(args: Record<string, unknown>): BrowserCloseTabInput {
-  return {
-    tabId: assertOptionalTabId(args.tabId)
-  };
+// D-0033: there is no agent focus; every tool that works on one tab names it.
+function assertTabTarget(args: Record<string, unknown>, toolName: string): TabTarget {
+  if (!Number.isInteger(args.tabId)) {
+    throw new Error(`${toolName} requires an integer tabId (from browser.list_tabs or browser.create_tab)`);
+  }
+  return { tabId: args.tabId as number };
 }
 
-function assertBrowserSwitchTabInput(args: Record<string, unknown>): BrowserSwitchTabInput {
-  if (!Number.isInteger(args.tabId)) {
-    throw new Error("browser.switch_tab requires an integer tabId");
-  }
+function assertBrowserCloseTabInput(args: Record<string, unknown>): BrowserCloseTabInput {
+  return assertTabTarget(args, "browser.close_tab");
+}
 
-  return {
-    tabId: args.tabId as number,
-    activate: assertOptionalBoolean(args.activate, "activate")
-  };
+function assertBrowserShowTabInput(args: Record<string, unknown>): BrowserShowTabInput {
+  return assertTabTarget(args, "browser.show_tab");
 }
 
 function assertBrowserDownloadInput(args: Record<string, unknown>): BrowserDownloadInput {
@@ -456,6 +470,7 @@ function assertBrowserDownloadInput(args: Record<string, unknown>): BrowserDownl
   }
 
   return {
+    tabId: assertOptionalTabId(args.tabId),
     url: args.url,
     filename: args.filename as string | undefined,
     conflictAction: args.conflictAction as BrowserDownloadInput["conflictAction"],
@@ -531,6 +546,7 @@ function assertDebugCdpCommandInput(args: Record<string, unknown>): DebugCdpComm
   }
 
   return {
+    ...assertTabTarget(args, "debug.cdp_command"),
     method: args.method,
     params: args.params as Record<string, unknown> | undefined
   };
@@ -542,12 +558,13 @@ function assertDebugInjectJsInput(args: Record<string, unknown>): DebugInjectJsI
   }
 
   return {
+    ...assertTabTarget(args, "debug.inject_js"),
     script: args.script
   };
 }
 
-async function extractReadableText(bridge: ExtensionBridge): Promise<CleanPage> {
-  const page = await bridge.request<ReadablePage>("page.extract_readable_text");
+async function extractReadableText(bridge: ExtensionBridge, target: TabTarget): Promise<CleanPage> {
+  const page = await bridge.request<ReadablePage>("page.extract_readable_text", target);
   const markdown = await readablePageToMarkdown(page);
   return {
     title: normalizeWhitespace(page.title),
@@ -556,8 +573,8 @@ async function extractReadableText(bridge: ExtensionBridge): Promise<CleanPage> 
   };
 }
 
-async function saveCurrentPage(bridge: ExtensionBridge): Promise<CleanPage & { filePath: string }> {
-  const page = await extractReadableText(bridge);
+async function savePageLocally(bridge: ExtensionBridge, target: TabTarget): Promise<CleanPage & { filePath: string }> {
+  const page = await extractReadableText(bridge, target);
   const filePath = await savePage(page);
   return {
     ...page,

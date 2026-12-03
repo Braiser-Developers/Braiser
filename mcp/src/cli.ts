@@ -5,7 +5,7 @@ import { clientConfig } from "./config.js";
 import { clientToken } from "./auth.js";
 import { ensureDaemon } from "./lifecycle.js";
 import { ExtensionBridge } from "./websocket.js";
-import type { ActiveTabInfo, BrowserTabInfo, BrowserTabList, PageSnapshot, ReadablePage } from "./protocol.js";
+import type { BrowserTabInfo, BrowserTabList, PageSnapshot, ReadablePage } from "./protocol.js";
 import {
   DOWNLOADS_DIR,
   fileStamp,
@@ -16,9 +16,9 @@ import {
 } from "./markdown.js";
 
 type CliCommand =
-  | { type: "download"; target: DownloadTarget }
+  | { type: "download"; target: DownloadTarget; tabId?: number }
   | { type: "tabs" }
-  | { type: "switch-tab"; tabId: number };
+  | { type: "show-tab"; tabId: number };
 
 type DownloadTarget = "dom" | "observe" | "both" | "markdown" | "preprocessed-html";
 
@@ -33,7 +33,7 @@ try {
   await runCommand(command, bridge);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
-  console.error("Usage: npm run cli -- dom|observe|both|markdown|preprocessed-html|tabs|switch-tab <tabId>");
+  console.error("Usage: npm run cli -- dom|observe|both|markdown|preprocessed-html [tabId] | tabs | show-tab <tabId>");
   process.exitCode = 1;
 } finally {
   bridge.close();
@@ -41,6 +41,7 @@ try {
 
 function parseCommand(args: string[]): CliCommand {
   const target = args[0] ?? "both";
+  const tabId = args[1] === undefined ? undefined : parseTabId(args[1], target);
   if (
     target === "dom" ||
     target === "observe" ||
@@ -48,35 +49,38 @@ function parseCommand(args: string[]): CliCommand {
     target === "markdown" ||
     target === "preprocessed-html"
   ) {
-    return { type: "download", target };
+    return { type: "download", target, tabId };
   }
 
   if (target === "md") {
-    return { type: "download", target: "markdown" };
+    return { type: "download", target: "markdown", tabId };
   }
 
   if (target === "debug-html" || target === "katex-html") {
-    return { type: "download", target: "preprocessed-html" };
+    return { type: "download", target: "preprocessed-html", tabId };
   }
 
   if (target === "tabs" || target === "list-tabs") {
     return { type: "tabs" };
   }
 
-  if (target === "switch-tab") {
-    const tabId = Number(args[1]);
-    if (!Number.isInteger(tabId)) {
-      throw new Error("switch-tab requires an integer tabId");
-    }
-    return { type: "switch-tab", tabId };
+  if (target === "show-tab") {
+    if (tabId === undefined) throw new Error("show-tab requires an integer tabId");
+    return { type: "show-tab", tabId };
   }
 
   throw new Error(`Unsupported CLI target: ${target}`);
 }
 
+function parseTabId(value: string, target: string): number {
+  const tabId = Number(value);
+  if (!Number.isInteger(tabId)) throw new Error(`${target} takes an integer tabId`);
+  return tabId;
+}
+
 async function runCommand(command: CliCommand, bridge: ExtensionBridge): Promise<void> {
   if (command.type === "download") {
-    const savedFiles = await downloadTarget(command.target, bridge);
+    const savedFiles = await downloadTarget(command.target, command.tabId ?? await shownBraisedTab(bridge), bridge);
     for (const filePath of savedFiles) {
       console.log(filePath);
     }
@@ -89,63 +93,69 @@ async function runCommand(command: CliCommand, bridge: ExtensionBridge): Promise
     return;
   }
 
-  const tab = await bridge.request<BrowserTabInfo>(
-    "browser.switch_tab",
-    // A person running the CLI wants to see the tab; agents default to the background (D-0020).
-    { tabId: command.tabId, activate: true },
-    10000
-  );
+  const tab = await bridge.request<BrowserTabInfo>("browser.show_tab", { tabId: command.tabId }, 10000);
   console.log(JSON.stringify(tab, null, 2));
+}
+
+// D-0033: there is no agent focus; a person running the CLI without a tabId means the Braised tab on screen.
+async function shownBraisedTab(bridge: ExtensionBridge): Promise<number> {
+  const { tabs } = await bridge.request<BrowserTabList>("browser.list_tabs", undefined, 10000);
+  const shown = tabs.filter(tab => tab.active);
+  if (shown.length === 1) return shown[0].tabId;
+  const listing = tabs.map(tab => `  ${tab.tabId}  ${tab.title || tab.url}`).join("\n");
+  throw new Error(`Name the tab to export (no single Braised tab is on screen):\n${listing || "  (no Braised tabs)"}`);
 }
 
 async function downloadTarget(
   target: DownloadTarget,
+  tabId: number,
   bridge: ExtensionBridge
 ): Promise<string[]> {
   const savedFiles: string[] = [];
 
   if (target === "dom" || target === "both") {
-    savedFiles.push(await downloadRuntimeDom(bridge));
+    savedFiles.push(await downloadRuntimeDom(tabId, bridge));
   }
 
   if (target === "observe" || target === "both") {
-    savedFiles.push(await downloadObservedOutput(bridge));
+    savedFiles.push(await downloadObservedOutput(tabId, bridge));
   }
 
   if (target === "markdown") {
-    savedFiles.push(await downloadMarkdown(bridge));
+    savedFiles.push(await downloadMarkdown(tabId, bridge));
   }
 
   if (target === "preprocessed-html") {
-    savedFiles.push(await downloadPreprocessedHtml(bridge));
+    savedFiles.push(await downloadPreprocessedHtml(tabId, bridge));
   }
 
   return savedFiles;
 }
 
-async function downloadRuntimeDom(bridge: ExtensionBridge): Promise<string> {
-  const page = await bridge.request<ReadablePage>("page.extract_readable_text", undefined, 30000);
+async function downloadRuntimeDom(tabId: number, bridge: ExtensionBridge): Promise<string> {
+  const page = await bridge.request<ReadablePage>("page.extract_readable_text", { tabId }, 30000);
   const fileName = `${fileStamp()}-${slugify(hostFromUrl(page.url) || page.title)}-runtime-dom.html`;
   return writeDownload(fileName, page.html);
 }
 
-async function downloadObservedOutput(bridge: ExtensionBridge): Promise<string> {
-  const [tab, snapshot] = await Promise.all([
-    bridge.request<ActiveTabInfo>("browser.get_active_tab", undefined, 10000),
-    bridge.request<PageSnapshot>("browser.observe", undefined, 30000)
+async function downloadObservedOutput(tabId: number, bridge: ExtensionBridge): Promise<string> {
+  const [{ tabs }, snapshot] = await Promise.all([
+    bridge.request<BrowserTabList>("browser.list_tabs", undefined, 10000),
+    bridge.request<PageSnapshot>("browser.observe", { tabId }, 30000)
   ]);
-  const pageName = hostFromUrl(tab.url) || tab.title || snapshot.snapshotId;
+  const tab = tabs.find(candidate => candidate.tabId === tabId);
+  const pageName = hostFromUrl(tab?.url ?? "") || tab?.title || snapshot.snapshotId;
   const fileName = `${fileStamp()}-${slugify(pageName)}-${snapshot.snapshotId}-observed-output.txt`;
   return writeDownload(fileName, snapshot.text);
 }
 
-async function downloadMarkdown(bridge: ExtensionBridge): Promise<string> {
-  const page = await bridge.request<ReadablePage>("page.extract_readable_text", undefined, 30000);
+async function downloadMarkdown(tabId: number, bridge: ExtensionBridge): Promise<string> {
+  const page = await bridge.request<ReadablePage>("page.extract_readable_text", { tabId }, 30000);
   return writeRuntimeDomMarkdown(page);
 }
 
-async function downloadPreprocessedHtml(bridge: ExtensionBridge): Promise<string> {
-  const page = await bridge.request<ReadablePage>("page.extract_readable_text", undefined, 30000);
+async function downloadPreprocessedHtml(tabId: number, bridge: ExtensionBridge): Promise<string> {
+  const page = await bridge.request<ReadablePage>("page.extract_readable_text", { tabId }, 30000);
   return writePreprocessedRuntimeDomHtml(page);
 }
 

@@ -1,12 +1,11 @@
 export const BRAISER_WS_URL = "ws://127.0.0.1:17832";
 
 export type ExtensionRequestType =
-  | "browser.get_active_tab"
   | "browser.list_tabs"
   | "browser.create_tab"
   | "browser.open_tab"
   | "browser.close_tab"
-  | "browser.switch_tab"
+  | "browser.show_tab"
   | "browser.download"
   | "browser.upload"
   | "page.extract_readable_text"
@@ -29,23 +28,36 @@ export interface ExtensionResponse<T = unknown> {
   error?: string;
 }
 
-export interface ActiveTabInfo {
+export interface BrowserTabInfo {
   tabId: number;
   title: string;
   url: string;
   windowId: number;
   index: number;
+  /** Whether Chrome shows this tab in its window (the author's view). */
   active: boolean;
-  focused: boolean;
   /** D-0022: the tab is still loading its document. */
   loading: boolean;
+  /** D-0033: Braiser keeps the tab rendering as if it were in front, although it stays in the background. */
+  live: boolean;
 }
 
-export type BrowserTabInfo = ActiveTabInfo;
-
 export interface BrowserTabList {
-  focusedTabId: number;
   tabs: BrowserTabInfo[];
+  /** D-0033: the author cancelled Chrome's debugging bar, so Braiser stopped keeping tabs live. */
+  livePaused?: true;
+}
+
+/** D-0033: reads and debug calls name the Braised tab they work on; there is no shared focus. */
+export interface TabTarget {
+  tabId: number;
+}
+
+/** What the toolbar popup shows: the tab the author is looking at, if it is a Braised tab. */
+export interface PopupTabInfo {
+  title: string;
+  url: string;
+  braised: boolean;
 }
 
 export interface BrowserCreateTabInput {
@@ -60,15 +72,16 @@ export interface BrowserOpenTabInput {
 }
 
 export interface BrowserCloseTabInput {
-  tabId?: number;
+  tabId: number;
 }
 
-export interface BrowserSwitchTabInput {
+export interface BrowserShowTabInput {
   tabId: number;
-  activate?: boolean;
 }
 
 export interface BrowserDownloadInput {
+  /** Needed only to resolve a relative url against that tab's page. */
+  tabId?: number;
   url: string;
   filename?: string;
   conflictAction?: "uniquify" | "overwrite" | "prompt";
@@ -193,7 +206,7 @@ export interface BrowserActResult {
   changes?: BrowserActChanges;
 }
 
-export interface DebugInjectJsInput {
+export interface DebugInjectJsInput extends TabTarget {
   script: string;
 }
 
@@ -202,7 +215,7 @@ export interface DebugInjectJsResult {
   result?: unknown;
 }
 
-export interface DebugCdpCommandInput {
+export interface DebugCdpCommandInput extends TabTarget {
   method: string;
   params?: Record<string, unknown>;
 }
@@ -214,7 +227,7 @@ export interface DebugCdpCommandResult {
 
 export type PopupRequest =
   | { type: "popup.get_status" }
-  | { type: "popup.get_active_tab" }
+  | { type: "popup.get_current_tab" }
   | { type: "popup.get_runtime_dom" }
   | { type: "popup.get_observed_output" };
 

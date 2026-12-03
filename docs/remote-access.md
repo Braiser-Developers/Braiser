@@ -79,7 +79,7 @@ BRAISER_TOKEN_FILE = "/home/<user>/.braiser/remote-token"
 
 远程允许状态、标签页管理、observe、act 和 page.extract_readable_text。上传、下载、保存页面及任意 JS/CDP 调试工具在远程工具列表与调用入口禁用；daemon 也按 remote-token 限制请求。网页自身的点击或提交仍可能触发下载，工具限制不等同于网页行为审查。
 
-正文读取在 Linux 进行 Markdown 转换，结果直接返回 Agent；不提供跨机器文件搬运。所有 Agent 仍共享 Braised 焦点和页面快照，同一时间使用一个操作 Agent。
+正文读取在 Linux 进行 Markdown 转换，结果直接返回 Agent；不提供跨机器文件搬运。没有共享的焦点：每个工具都指明标签页（读页面带 tabId，act 按快照找标签页），几个 Agent 可以各用各的标签页；同一个标签页每次只留最新一份快照，所以同一时间只让一个 Agent 操作它（[D-0033](../user-spec/decisions/0033-live-tabs-without-focus.md)）。
 
 SSH 默认只申请服务器回环地址，服务端应保持 `GatewayPorts no` 或允许精确绑定的 `clientspecified`；`GatewayPorts yes` 可能强制对外监听，实际启用时应核对。Token 补充隔离同服务器的其他进程，不防持有凭据或具有管理员权限的进程。服务端还需要允许 remote forwarding，具体 `AllowTcpForwarding` / `PermitListen` 由服务器配置决定。
 

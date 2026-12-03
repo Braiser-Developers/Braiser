@@ -21,7 +21,7 @@
     "download:debug-html": "node mcp/dist/cli.js debug-html",
     "download:both": "node mcp/dist/cli.js both",
     "tabs": "node mcp/dist/cli.js tabs",
-    "switch-tab": "node mcp/dist/cli.js switch-tab",
+    "show-tab": "node mcp/dist/cli.js show-tab",
     "mcp": "node mcp/dist/server.js",
     "daemon": "node mcp/dist/daemon.js",
     "remote": "node mcp/dist/remote.js remote",

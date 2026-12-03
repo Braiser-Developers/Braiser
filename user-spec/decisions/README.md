@@ -68,7 +68,7 @@
 
 | 编号 | 标题 | 状态 |
 |---|---|---|
-| [D-0001](0001-existing-browser-architecture.md) | 保留既有浏览器桥接与 Observe/Act 架构 | 部分被取代（→ [D-0016](0016-observe-output-format.md)） |
+| [D-0001](0001-existing-browser-architecture.md) | 保留既有浏览器桥接与 Observe/Act 架构 | 部分被取代（→ [D-0016](0016-observe-output-format.md)、[D-0033](0033-live-tabs-without-focus.md)） |
 | [D-0002](0002-remote-access.md) | 采用 SSH 反向隧道并区分本机与远程模式 | 有效 |
 | [D-0003](0003-credentials-and-tools.md) | 用两种凭据在 daemon 和 MCP 同时限制远程能力 | 有效 |
 | [D-0004](0004-foreground-ssh-launcher.md) | 用前台入口管理一条独立 SSH 隧道 | 已取代（→ [D-0018](0018-remote-tunnel-switch.md)） |
@@ -87,12 +87,12 @@
 | [D-0017](0017-lossless-snapshot-compaction.md) | 不丢可见信息的快照压缩 | 有效 |
 | [D-0018](0018-remote-tunnel-switch.md) | 远程隧道改为开关，由 daemon 维持 | 有效 |
 | [D-0019](0019-background-tab-new-group.md) | 修复新建 Braised 标签组时后台标签页跳到前台 | 有效 |
-| [D-0020](0020-background-tabs-by-default.md) | 标签页默认在后台打开 | 有效 |
+| [D-0020](0020-background-tabs-by-default.md) | 标签页默认在后台打开 | 部分被取代（→ [D-0033](0033-live-tabs-without-focus.md)） |
 | [D-0021](0021-versioning.md) | 统一版本号，各部分报告构建号并提示未更新的部分 | 有效 |
 | [D-0022](0022-wait-for-navigation.md) | 修复打开页面后立刻读取拿到上一页：打开标签页等页面加载完再返回 | 有效 |
 | [D-0023](0023-e2e-wait-for-extension-version.md) | 修复端到端测试在扩展报告版本之前就检查版本 | 有效 |
 | [D-0024](0024-click-with-user-gesture.md) | 修复点击打不开新标签页：点击通过 CDP 带用户手势执行 | 部分被取代（→ [D-0026](0026-open-new-tabs-from-clicks-in-background.md)） |
-| [D-0025](0025-open-tab-creates-when-none.md) | 没有 Braised 标签页时，open_tab 自动新建一个 | 有效 |
+| [D-0025](0025-open-tab-creates-when-none.md) | 没有 Braised 标签页时，open_tab 自动新建一个 | 部分被取代（→ [D-0033](0033-live-tabs-without-focus.md)） |
 | [D-0026](0026-open-new-tabs-from-clicks-in-background.md) | 点击要打开的新标签页由扩展在后台打开 | 有效 |
 | [D-0027](0027-hint-for-unnamed-elements.md) | 没有名字的可操作元素，用 id 和 class 里的单词给一个提示 | 有效 |
 | [D-0028](0028-join-text-pieces-on-one-line.md) | 页面上排在一行的文字碎片写成一行 | 有效 |
@@ -100,3 +100,4 @@
 | [D-0030](0030-settle-after-load.md) | open_tab、create_tab 在页面加载完后再等一会儿 | 有效 |
 | [D-0031](0031-clean-up-early-materials.md) | 清理早期材料，规则文件升级到当前的 user-spec 模板 | 有效 |
 | [D-0032](0032-mask-password-boxes.md) | 快照和 Markdown 里不出现密码框的内容 | 有效 |
+| [D-0033](0033-live-tabs-without-focus.md) | Braised 组里的每个标签页都一直"活着"，去掉 Agent 焦点 | 有效 |

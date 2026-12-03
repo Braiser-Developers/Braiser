@@ -45,7 +45,7 @@ Bridge 页面保持 WebSocket，避免 MV3 service worker 休眠中断长连接�
 |---|---|
 | [manifest.json](../extension/manifest.json) | MV3 权限和入口 |
 | [debug.ts](../extension/src/debug.ts) | 连接本机 17832，转发 runtime message，显示状态日志 |
-| [background.ts](../extension/src/background.ts) | Braised 标签组焦点与标签管理（打开页面时等加载完）、浏览器下载/上传、CDP 与脚本执行；按 frame 注入 content script、拼接各 frame 快照、执行动作并比较前后清单；在后台创建点击打开的新标签页 |
+| [background.ts](../extension/src/background.ts) | Braised 标签组的标签管理（打开页面时等加载完），让组里的标签页一直挂着调试器、开着焦点模拟并静音（D-0033）、浏览器下载/上传、CDP 与脚本执行；按 frame 注入 content script、拼接各 frame 快照、执行动作并比较前后清单；在后台创建点击打开的新标签页 |
 | [content.ts](../extension/src/content.ts) | content script 入口：处理 observe、清单、动作和正文读取消息，维护本 frame 的快照 registry；点击时接管要打开的新标签页（D-0026） |
 | [new-tab.ts](../extension/src/new-tab.ts) | 在页面主环境里替换 `window.open` 的脚本，以及 content script 和 background 共用的事件名、时长（D-0026） |
 | [observe/snapshot.ts](../extension/src/observe/snapshot.ts) | 调用 Playwright 生成无障碍树，分配编号，列出隐藏的文件输入框；为渲染读取元素的 id、class 和排版位置 |

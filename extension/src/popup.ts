@@ -1,4 +1,4 @@
-import type { ActiveTabInfo, PageSnapshot, PopupStatus, ReadablePage } from "./protocol.js";
+import type { PageSnapshot, PopupStatus, PopupTabInfo, ReadablePage } from "./protocol.js";
 
 const connectionState = getElement("connectionState");
 const bridgeStatus = getElement("bridgeStatus");
@@ -33,17 +33,19 @@ async function sendRuntimeMessage<T>(message: unknown): Promise<T> {
 }
 
 async function refresh(): Promise<void> {
-  const [status, activeTab] = await Promise.all([
+  const [status, currentTab] = await Promise.all([
     sendRuntimeMessage<PopupStatus>({ type: "popup.get_status" }),
-    sendRuntimeMessage<ActiveTabInfo>({ type: "popup.get_active_tab" })
+    sendRuntimeMessage<PopupTabInfo>({ type: "popup.get_current_tab" })
   ]);
 
   connectionState.textContent = status.connectionState;
   connectionState.classList.toggle("connected", status.extensionConnected);
   bridgeStatus.textContent = formatBridgeStatus(status);
 
-  tabTitle.textContent = activeTab.title || "未命名页面";
-  tabUrl.textContent = activeTab.url || "";
+  tabTitle.textContent = (currentTab.title || "未命名页面") + (currentTab.braised ? "" : "（不在 Braised 组）");
+  tabUrl.textContent = currentTab.url || "";
+  downloadDomButton.disabled = !currentTab.braised;
+  downloadObserveButton.disabled = !currentTab.braised;
 }
 
 refreshButton.addEventListener("click", () => {

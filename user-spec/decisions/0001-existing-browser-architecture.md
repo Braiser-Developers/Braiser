@@ -1,6 +1,6 @@
 # D-0001 保留既有浏览器桥接与 Observe/Act 架构
 
-- 状态：部分被取代（→ [D-0016](0016-observe-output-format.md)）：observe 的页面表示（agent-html）和 CDP 可点击补充
+- 状态：部分被取代（→ [D-0016](0016-observe-output-format.md)）：observe 的页面表示（agent-html）和 CDP 可点击补充；（→ [D-0033](0033-live-tabs-without-focus.md)）：共享焦点和只留一份快照，现在没有焦点、每个标签页各留一份快照
 - 日期：2026-11-12
 - 决策者：agent
 - 服务于：[作者预期](../overview.md)

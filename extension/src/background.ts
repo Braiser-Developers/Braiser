@@ -1,6 +1,5 @@
 import {
   BRAISER_WS_URL,
-  type ActiveTabInfo,
   type BrowserActChanges,
   type BrowserActInput,
   type BrowserActResult,
@@ -9,7 +8,7 @@ import {
   type BrowserDownloadInput,
   type BrowserDownloadResult,
   type BrowserOpenTabInput,
-  type BrowserSwitchTabInput,
+  type BrowserShowTabInput,
   type BrowserTabInfo,
   type BrowserTabList,
   type BrowserUploadInput,
@@ -28,7 +27,9 @@ import {
   type PageSnapshot,
   type PopupRequest,
   type PopupStatus,
-  type ReadablePage
+  type PopupTabInfo,
+  type ReadablePage,
+  type TabTarget
 } from "./protocol.js";
 import { diffInventories, FRAME_TOKEN_PATTERN } from "./observe/render.js";
 import { installWindowOpenShim, WINDOW_OPEN_EVENT } from "./new-tab.js";
@@ -36,8 +37,12 @@ import { installWindowOpenShim, WINDOW_OPEN_EVENT } from "./new-tab.js";
 type ActiveChromeTab = chrome.tabs.Tab & { id: number };
 const TARGET_TAB_GROUP_TITLE = "Braised";
 const CDP_BRIDGE_GLOBAL = "__braiserCdpBridge";
-const FOCUSED_TAB_STORAGE_KEY = "focusedBraisedTabId";
-const SNAPSHOT_STORAGE_KEY = "braiserSnapshot";
+// D-0033: one snapshot per tab, each under its own key, so reads of different tabs do not race.
+const SNAPSHOT_KEY_PREFIX = "braiserSnapshot:";
+// D-0033: set when the author cancels Chrome's debugging bar; cleared when the extension reloads.
+const LIVE_PAUSED_KEY = "braiserLivePaused";
+// D-0033: marks a tab Braiser muted itself, so only those are unmuted again.
+const MUTED_KEY_PREFIX = "braiserMuted:";
 const MAX_SNAPSHOT_LENGTH = 300000;
 const ELEMENT_ID_PATTERN = /^(?:(F\d+))?E\d+$/;
 // D-0022: how long open/create tab and page reads wait for a loading document.
@@ -46,6 +51,13 @@ const NAVIGATION_TIMEOUT_MS = 15000;
 const NAVIGATION_START_GRACE_MS = 1000;
 // D-0030: pages often set their title, or redirect, right after the load completes.
 const AFTER_LOAD_SETTLE_MS = 300;
+// D-0033: a tab that just became live gets a moment to paint what it held back while hidden.
+const FIRST_LIVE_PAINT_MS = 150;
+// D-0033: every Braised tab keeps a debugger session with focus emulation, so Chrome renders it
+// (requestAnimationFrame, visibilityState "visible", focus) as if it were in front, while it stays
+// in the background. The session must stay attached: detaching ends the emulation. Chrome 118+ keeps
+// the service worker alive while a session is attached, so this set lives as long as the sessions.
+const liveTabs = new Set<number>();
 
 // Kept in session storage because the MV3 service worker can restart between requests.
 interface StoredSnapshot {
@@ -80,9 +92,9 @@ interface CdpCallFunctionResult {
 }
 
 async function handleExtensionRequest(request: ExtensionRequest): Promise<unknown> {
+  // D-0033: every request first makes sure all Braised tabs are live (cheap once they are).
+  await keepBraisedTabsLive().catch(() => undefined);
   switch (request.type) {
-    case "browser.get_active_tab":
-      return getActiveTabInfo();
     case "browser.list_tabs":
       return listTabs();
     case "browser.create_tab":
@@ -91,16 +103,16 @@ async function handleExtensionRequest(request: ExtensionRequest): Promise<unknow
       return openTab(request.payload as BrowserOpenTabInput);
     case "browser.close_tab":
       return closeTab(request.payload as BrowserCloseTabInput);
-    case "browser.switch_tab":
-      return switchTab(request.payload as BrowserSwitchTabInput);
+    case "browser.show_tab":
+      return showTab(request.payload as BrowserShowTabInput);
     case "browser.download":
       return downloadUrl(request.payload as BrowserDownloadInput);
     case "browser.upload":
       return uploadFiles(request.payload as BrowserUploadInput);
     case "page.extract_readable_text":
-      return extractReadablePage();
+      return extractReadablePage(request.payload as TabTarget);
     case "browser.observe":
-      return observePage();
+      return observePage(request.payload as TabTarget);
     case "browser.act":
       return actOnPage(request.payload as BrowserActInput);
     case "debug.inject_js":
@@ -113,27 +125,6 @@ async function handleExtensionRequest(request: ExtensionRequest): Promise<unknow
     default:
       throw new Error(`Unsupported request type: ${(request as ExtensionRequest).type}`);
   }
-}
-
-async function getActiveTab(): Promise<ActiveChromeTab> {
-  const tabs = await getBraisedTabs();
-  const focusedTabId = await getFocusedTabId();
-  const focusedTab = tabs.find((tab) => tab.id === focusedTabId);
-  if (focusedTab) {
-    return focusedTab;
-  }
-
-  const fallback = tabs.at(-1);
-  if (!fallback) {
-    throw new Error(`Chrome tab group "${TARGET_TAB_GROUP_TITLE}" does not contain any pages`);
-  }
-
-  await setFocusedTabId(fallback.id);
-  return fallback;
-}
-
-async function hasBraisedTabs(): Promise<boolean> {
-  return (await getBraisedTabs().catch(() => [])).length > 0;
 }
 
 async function getBraisedTabs(): Promise<ActiveChromeTab[]> {
@@ -161,18 +152,9 @@ async function getBraisedTabs(): Promise<ActiveChromeTab[]> {
   return tabs;
 }
 
-async function getActiveTabInfo(): Promise<ActiveTabInfo> {
-  const tab = await getActiveTab();
-  return tabToInfo(tab, true);
-}
-
 async function listTabs(): Promise<BrowserTabList> {
-  const focusedTab = await getActiveTab();
-  const tabs = await getBraisedTabs();
-  return {
-    focusedTabId: focusedTab.id,
-    tabs: tabs.map((tab) => tabToInfo(tab, tab.id === focusedTab.id))
-  };
+  const tabs = await getBraisedTabs().catch(() => [] as ActiveChromeTab[]);
+  return { tabs: tabs.map(tabToInfo), ...(await livePaused() ? { livePaused: true as const } : {}) };
 }
 
 async function createTab(input: BrowserCreateTabInput = {}): Promise<BrowserTabInfo> {
@@ -195,7 +177,7 @@ async function createTab(input: BrowserCreateTabInput = {}): Promise<BrowserTabI
     await chrome.tabs.group({ groupId: group.group.id, tabIds: [tab.id] });
   }
 
-  await setFocusedTabId(tab.id);
+  await keepTabLive(tab.id);
   if (input.active === true) {
     await activateTab(tab.id, tab.windowId);
   }
@@ -204,11 +186,13 @@ async function createTab(input: BrowserCreateTabInput = {}): Promise<BrowserTabI
   if (url) {
     const start = Date.now();
     await watchNavigation(tab.id, true).finish();
+    // D-0033: a new tab starts on a page Chrome does not let extensions debug; retry on the real one.
+    await keepTabLive(tab.id);
     await settleAfterLoad(tab.id, start);
   }
 
   const refreshed = assertTabId(await chrome.tabs.get(tab.id));
-  return tabToInfo(refreshed, true);
+  return tabToInfo(refreshed);
 }
 
 async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
@@ -216,11 +200,11 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
     throw new Error("browser.open_tab requires a non-empty url string");
   }
 
-  // D-0025: with no Braised tab to reuse (e.g. after Chrome restarted), open the URL in a new one.
-  if (input.tabId === undefined && !(await hasBraisedTabs())) {
+  // D-0033 (keeps D-0025's intent): without a tab to reuse, the URL opens in a new Braised tab.
+  if (input.tabId === undefined) {
     return createTab({ url: input.url, active: input.active });
   }
-  const tab = input.tabId === undefined ? await getActiveTab() : await getBraisedTabById(input.tabId);
+  const tab = await getBraisedTabById(input.tabId);
   // D-0022: start watching before navigating, so a fast load is not missed.
   const start = Date.now();
   const navigation = watchNavigation(tab.id);
@@ -229,15 +213,15 @@ async function openTab(input: BrowserOpenTabInput): Promise<BrowserTabInfo> {
     active: input.active ?? tab.active
   }));
 
-  await setFocusedTabId(updated.id);
   if (input.active === true) {
     await activateTab(updated.id, updated.windowId);
   }
 
   await navigation.finish();
+  await keepTabLive(updated.id);
   await settleAfterLoad(updated.id, start);
   const refreshed = assertTabId(await chrome.tabs.get(updated.id));
-  return tabToInfo(refreshed, true);
+  return tabToInfo(refreshed);
 }
 
 // D-0030: gives the page a moment after the load, and follows a redirect that starts meanwhile,
@@ -285,8 +269,8 @@ function watchNavigation(tabId: number, alreadyLoading = false): { finish(): Pro
 }
 
 // D-0022: reading a tab that is still loading would return the previous document.
-async function getSettledActiveTab(): Promise<ActiveChromeTab> {
-  const tab = await getActiveTab();
+async function getSettledTab(input: TabTarget | undefined, toolName: string): Promise<ActiveChromeTab> {
+  const tab = await getBraisedTabById(requireTabId(input, toolName));
   if (tab.status !== "loading") return tab;
 
   const deadline = Date.now() + NAVIGATION_TIMEOUT_MS;
@@ -298,43 +282,26 @@ async function getSettledActiveTab(): Promise<ActiveChromeTab> {
   return current ? assertTabId(current) : tab;
 }
 
-async function closeTab(input: BrowserCloseTabInput = {}): Promise<BrowserTabList> {
-  const tab = input.tabId === undefined ? await getActiveTab() : await getBraisedTabById(input.tabId);
-  const focusedTabId = await getFocusedTabId();
-  await chrome.tabs.remove(tab.id);
-
-  const tabs = (await getBraisedTabs().catch(() => []))
-    .filter((candidate) => candidate.id !== tab.id);
-  const preservedFocus = tabs.find((candidate) => candidate.id === focusedTabId);
-  const nextTab = preservedFocus ?? tabs.at(Math.min(tab.index, Math.max(tabs.length - 1, 0))) ?? tabs.at(-1);
-  if (!nextTab) {
-    await chrome.storage.local.remove(FOCUSED_TAB_STORAGE_KEY);
-    return {
-      focusedTabId: -1,
-      tabs: []
-    };
+function requireTabId(input: { tabId?: unknown } | undefined, toolName: string): number {
+  if (!input || !Number.isInteger(input.tabId)) {
+    throw new Error(`${toolName} requires an integer tabId (from browser.list_tabs or browser.create_tab)`);
   }
-
-  await setFocusedTabId(nextTab.id);
-  return {
-    focusedTabId: nextTab.id,
-    tabs: tabs.map((candidate) => tabToInfo(candidate, candidate.id === nextTab.id))
-  };
+  return input.tabId as number;
 }
 
-async function switchTab(input: BrowserSwitchTabInput): Promise<BrowserTabInfo> {
-  if (!input || !Number.isInteger(input.tabId)) {
-    throw new Error("browser.switch_tab requires an integer tabId");
-  }
+async function closeTab(input: BrowserCloseTabInput): Promise<BrowserTabList> {
+  const tab = await getBraisedTabById(requireTabId(input, "browser.close_tab"));
+  await chrome.tabs.remove(tab.id);
+  await forgetTab(tab.id);
+  return listTabs();
+}
 
-  const tab = await getBraisedTabById(input.tabId);
-  await setFocusedTabId(tab.id);
-  if (input.activate === true) {
-    await activateTab(tab.id, tab.windowId);
-  }
-
+// D-0033: with no agent focus left, switching a tab means showing it to the author.
+async function showTab(input: BrowserShowTabInput): Promise<BrowserTabInfo> {
+  const tab = await getBraisedTabById(requireTabId(input, "browser.show_tab"));
+  await activateTab(tab.id, tab.windowId);
   const refreshed = assertTabId(await chrome.tabs.get(tab.id));
-  return tabToInfo(refreshed, true);
+  return tabToInfo(refreshed);
 }
 
 async function downloadUrl(input: BrowserDownloadInput): Promise<BrowserDownloadResult> {
@@ -342,8 +309,8 @@ async function downloadUrl(input: BrowserDownloadInput): Promise<BrowserDownload
     throw new Error("browser.download requires a non-empty url string");
   }
 
-  const tab = await getActiveTab();
-  const url = resolveDownloadUrl(input.url, tab.url);
+  const tab = input.tabId === undefined ? undefined : await getBraisedTabById(input.tabId);
+  const url = resolveDownloadUrl(input.url, tab?.url);
   const options: chrome.downloads.DownloadOptions = {
     url,
     conflictAction: input.conflictAction ?? "uniquify",
@@ -368,7 +335,7 @@ async function downloadUrl(input: BrowserDownloadInput): Promise<BrowserDownload
   };
 }
 
-function tabToInfo(tab: ActiveChromeTab, focused: boolean): BrowserTabInfo {
+function tabToInfo(tab: ActiveChromeTab): BrowserTabInfo {
   return {
     tabId: tab.id,
     title: tab.title ?? "",
@@ -376,22 +343,9 @@ function tabToInfo(tab: ActiveChromeTab, focused: boolean): BrowserTabInfo {
     windowId: tab.windowId,
     index: tab.index,
     active: tab.active,
-    focused,
-    loading: tab.status === "loading"
+    loading: tab.status === "loading",
+    live: liveTabs.has(tab.id)
   };
-}
-
-async function getFocusedTabId(): Promise<number | null> {
-  const stored = await chrome.storage.local.get(FOCUSED_TAB_STORAGE_KEY) as {
-    [FOCUSED_TAB_STORAGE_KEY]?: unknown;
-  };
-  return Number.isInteger(stored[FOCUSED_TAB_STORAGE_KEY])
-    ? stored[FOCUSED_TAB_STORAGE_KEY] as number
-    : null;
-}
-
-async function setFocusedTabId(tabId: number): Promise<void> {
-  await chrome.storage.local.set({ [FOCUSED_TAB_STORAGE_KEY]: tabId });
 }
 
 async function getBraisedTabById(tabId: number): Promise<ActiveChromeTab> {
@@ -402,7 +356,7 @@ async function getBraisedTabById(tabId: number): Promise<ActiveChromeTab> {
   const tabs = await getBraisedTabs();
   const tab = tabs.find((candidate) => candidate.id === tabId);
   if (!tab) {
-    throw new Error(`Tab ${tabId} is not in the "${TARGET_TAB_GROUP_TITLE}" tab group`);
+    throw new Error(`Tab ${tabId} is not in the "${TARGET_TAB_GROUP_TITLE}" tab group; call browser.list_tabs, or browser.create_tab for a new one`);
   }
 
   return tab;
@@ -485,7 +439,7 @@ function resolveDownloadUrl(url: string, baseUrl?: string): string {
   try {
     return new URL(trimmed, baseUrl || undefined).toString();
   } catch {
-    throw new Error("browser.download url must be absolute or relative to the current page");
+    throw new Error("browser.download url must be absolute, or relative to the page of the given tabId");
   }
 }
 
@@ -500,15 +454,15 @@ function normalizeDownloadFilename(filename: string): string {
   return trimmed;
 }
 
-async function extractReadablePage(): Promise<ReadablePage> {
-  const tab = await getSettledActiveTab();
+async function extractReadablePage(input: TabTarget): Promise<ReadablePage> {
+  const tab = await getSettledTab(input, "page.extract_readable_text");
   await ensureContentScript(tab.id);
   return sendContentRequestToFrame<ReadablePage>(tab.id, 0, { type: "page.extract_readable_text" });
 }
 
 // D-0016: every frame renders its own snapshot; iframe placeholders are replaced here.
-async function observePage(): Promise<PageSnapshot> {
-  const tab = await getSettledActiveTab();
+async function observePage(input: TabTarget): Promise<PageSnapshot> {
+  const tab = await getSettledTab(input, "browser.observe");
   const frameIds = await ensureContentScript(tab.id);
   const snapshotId = await nextSnapshotId();
   const frames: Record<string, number> = { "": 0 };
@@ -548,7 +502,7 @@ async function observePage(): Promise<PageSnapshot> {
   let elementCount = 0;
   for (const frameId of used) elementCount += results.get(frameId)?.elementCount ?? 0;
 
-  await chrome.storage.session.set({ [SNAPSHOT_STORAGE_KEY]: { snapshotId, tabId: tab.id, frames } satisfies StoredSnapshot });
+  await chrome.storage.session.set({ [`${SNAPSHOT_KEY_PREFIX}${tab.id}`]: { snapshotId, tabId: tab.id, frames } satisfies StoredSnapshot });
 
   const header = `- page ${JSON.stringify(tab.title ?? "")} → ${tab.url ?? ""}`;
   text = text ? `${header}\n${text}` : header;
@@ -557,17 +511,28 @@ async function observePage(): Promise<PageSnapshot> {
   return { snapshotId, format: "braiser-aria", text, meta: { elementCount, frameCount: used.size, truncated } };
 }
 
-async function nextSnapshotId(): Promise<string> {
-  const { braiserSnapshotCounter = 0 } = await chrome.storage.session.get("braiserSnapshotCounter") as { braiserSnapshotCounter?: number };
-  await chrome.storage.session.set({ braiserSnapshotCounter: braiserSnapshotCounter + 1 });
-  return `S${braiserSnapshotCounter + 1}`;
+// D-0033: observes of different tabs can run at the same time; one at a time here keeps ids unique.
+let snapshotCounterChain: Promise<unknown> = Promise.resolve();
+function nextSnapshotId(): Promise<string> {
+  const next = snapshotCounterChain.then(async () => {
+    const { braiserSnapshotCounter = 0 } = await chrome.storage.session.get("braiserSnapshotCounter") as { braiserSnapshotCounter?: number };
+    await chrome.storage.session.set({ braiserSnapshotCounter: braiserSnapshotCounter + 1 });
+    return `S${braiserSnapshotCounter + 1}`;
+  });
+  snapshotCounterChain = next.catch(() => undefined);
+  return next;
 }
 
 async function resolveSnapshotFrame(snapshotId: string, elementId: string): Promise<{ tabId: number; frameId: number } | string> {
   const match = ELEMENT_ID_PATTERN.exec(elementId);
   if (!match) return `Element id ${elementId} is not valid. Use an id such as E3 or F1E3 from browser.observe.`;
-  const stored = (await chrome.storage.session.get(SNAPSHOT_STORAGE_KEY))[SNAPSHOT_STORAGE_KEY] as StoredSnapshot | undefined;
-  if (!stored || stored.snapshotId !== snapshotId) return `Snapshot ${snapshotId} is not active. Please call browser.observe again.`;
+  // D-0033: the latest snapshot of each tab stays usable; the snapshot says which tab it belongs to.
+  const all = await chrome.storage.session.get(null) as Record<string, unknown>;
+  const stored = Object.entries(all)
+    .filter(([key]) => key.startsWith(SNAPSHOT_KEY_PREFIX))
+    .map(([, value]) => value as StoredSnapshot)
+    .find(candidate => candidate?.snapshotId === snapshotId);
+  if (!stored) return `Snapshot ${snapshotId} is not active. Please call browser.observe again.`;
   const frameId = stored.frames[match[1] ?? ""];
   if (frameId === undefined) return `Element ${elementId} is not in snapshot ${snapshotId}.`;
   return { tabId: stored.tabId, frameId };
@@ -580,11 +545,8 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
   }
   const target = await resolveSnapshotFrame(input.snapshotId, input.elementId);
   if (typeof target === "string") return { ok: false, error: "invalid_snapshot", message: target, snapshotValid: false };
-  const tab = assertTabId(await chrome.tabs.get(target.tabId));
-  const focused = await getActiveTab();
-  if (focused.id !== tab.id) {
-    return { ok: false, error: "invalid_snapshot", message: "The snapshot belongs to another tab. Please call browser.observe again.", snapshotValid: false };
-  }
+  const tab = await getBraisedTabById(target.tabId).catch(() => undefined);
+  if (!tab) return { ok: false, error: "invalid_snapshot", message: "The tab of this snapshot was closed or left the Braised group. Call browser.list_tabs.", snapshotValid: false };
 
   const before = await collectInventory(tab.id, input.snapshotId);
   const newTabs: Array<{ tabId: number; url: string }> = [];
@@ -623,7 +585,9 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
   // has no openerTabId but lands in the source tab's group, which tells it apart from the author's tabs.
   for (const created of createdTabs) {
     const current = await chrome.tabs.get(created.id!).catch(() => undefined);
-    const fromThisTab = created.openerTabId === tab.id || (tab.groupId !== -1 && current?.groupId === tab.groupId);
+    // D-0033: acts can run in several tabs at once; a tab opened from another tab is not ours.
+    const fromThisTab = created.openerTabId === tab.id
+      || (created.openerTabId === undefined && tab.groupId !== -1 && current?.groupId === tab.groupId);
     if (fromThisTab) newTabs.push({ tabId: created.id!, url: current?.pendingUrl || current?.url || created.pendingUrl || created.url || "" });
   }
   if (newTabs.length) changes.newTabs = newTabs;
@@ -696,7 +660,10 @@ async function uploadFiles(input: BrowserUploadInput): Promise<BrowserUploadResu
     return uploadFailure("invalid_input", "browser.upload requires snapshotId, elementId, and one or more file paths.");
   }
 
-  const tab = await getActiveTab();
+  const located = await resolveSnapshotFrame(input.snapshotId, input.elementId);
+  if (typeof located === "string") return uploadFailure("invalid_snapshot", located);
+  const tab = await getBraisedTabById(located.tabId).catch(() => undefined);
+  if (!tab) return uploadFailure("invalid_snapshot", "The tab of this snapshot was closed or left the Braised group. Call browser.list_tabs.");
   await ensureContentScript(tab.id);
 
   try {
@@ -782,7 +749,7 @@ async function injectDebugJs(input: DebugInjectJsInput): Promise<DebugInjectJsRe
     throw new Error("debug.inject_js requires a non-empty script string");
   }
 
-  const tab = await getActiveTab();
+  const tab = await getBraisedTabById(requireTabId(input, "debug.inject_js"));
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     world: "MAIN",
@@ -814,7 +781,7 @@ async function sendDebugCdpCommand(input: DebugCdpCommandInput): Promise<DebugCd
     throw new Error("debug.cdp_command params must be an object when provided");
   }
 
-  const tab = await getActiveTab();
+  const tab = await getBraisedTabById(requireTabId(input, "debug.cdp_command"));
   const result = await withDebuggerSession(tab.id, (target) =>
     chrome.debugger.sendCommand(
       target,
@@ -863,6 +830,8 @@ async function findSnapshotElementObject(
     return null;
   } finally {
     chrome.debugger.onEvent.removeListener(onEvent);
+    // D-0033: a live tab keeps its session; Runtime.enable reports existing contexts only when it was off.
+    await chrome.debugger.sendCommand(target, "Runtime.disable").catch(() => undefined);
   }
 }
 
@@ -871,6 +840,8 @@ async function withDebuggerSession<T>(
   callback: (target: chrome.debugger.Debuggee) => Promise<T>
 ): Promise<T> {
   const target: chrome.debugger.Debuggee = { tabId };
+  // D-0033: a live tab already has Braiser's session; Chrome allows only one per extension and tab.
+  if (liveTabs.has(tabId)) return callback(target);
   let attached = false;
 
   try {
@@ -883,6 +854,86 @@ async function withDebuggerSession<T>(
     }
   }
 }
+
+async function livePaused(): Promise<boolean> {
+  return (await chrome.storage.session.get(LIVE_PAUSED_KEY))[LIVE_PAUSED_KEY] === true;
+}
+
+async function keepTabLive(tabId: number): Promise<boolean> {
+  if (liveTabs.has(tabId)) return true;
+  if (await livePaused()) return false;
+  const target: chrome.debugger.Debuggee = { tabId };
+  // Fails if a session is already attached, e.g. Braiser's own from before a worker restart;
+  // the command below then tells whether the session is Braiser's.
+  await chrome.debugger.attach(target, "1.3").catch(() => undefined);
+  try {
+    await chrome.debugger.sendCommand(target, "Emulation.setFocusEmulationEnabled", { enabled: true });
+  } catch {
+    return false;
+  }
+  liveTabs.add(tabId);
+  await muteForBraiser(tabId);
+  await delay(FIRST_LIVE_PAINT_MS);
+  return true;
+}
+
+async function keepBraisedTabsLive(): Promise<void> {
+  const tabs = await getBraisedTabs().catch(() => [] as ActiveChromeTab[]);
+  const braised = new Set(tabs.map(tab => tab.id));
+  await Promise.all(tabs.map(tab => keepTabLive(tab.id).catch(() => false)));
+  // A tab the author dragged out of the group is theirs again.
+  for (const tabId of [...liveTabs]) {
+    if (braised.has(tabId)) continue;
+    liveTabs.delete(tabId);
+    await chrome.debugger.detach({ tabId }).catch(() => undefined);
+    await unmuteIfBraiserMuted(tabId);
+  }
+}
+
+// D-0033: a live tab thinks it is in front, so a video or sound would start playing; keep it quiet.
+// A tab Chrome shows in its window is left alone: the author may be watching it.
+async function muteForBraiser(tabId: number): Promise<void> {
+  const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+  if (!tab || tab.active || tab.mutedInfo?.muted) return;
+  await chrome.tabs.update(tabId, { muted: true }).catch(() => undefined);
+  await chrome.storage.session.set({ [`${MUTED_KEY_PREFIX}${tabId}`]: true });
+}
+
+async function unmuteIfBraiserMuted(tabId: number): Promise<void> {
+  const key = `${MUTED_KEY_PREFIX}${tabId}`;
+  if ((await chrome.storage.session.get(key))[key] !== true) return;
+  await chrome.storage.session.remove(key);
+  await chrome.tabs.update(tabId, { muted: false }).catch(() => undefined);
+}
+
+async function forgetTab(tabId: number): Promise<void> {
+  liveTabs.delete(tabId);
+  await chrome.storage.session.remove([`${SNAPSHOT_KEY_PREFIX}${tabId}`, `${MUTED_KEY_PREFIX}${tabId}`]);
+}
+
+chrome.debugger.onDetach.addListener((source, reason) => {
+  if (source.tabId === undefined) return;
+  liveTabs.delete(source.tabId);
+  // The author clicked Cancel on the debugging bar: stop keeping tabs live until the extension reloads.
+  if (reason === "canceled_by_user") void chrome.storage.session.set({ [LIVE_PAUSED_KEY]: true });
+});
+chrome.tabs.onCreated.addListener(() => {
+  void keepBraisedTabsLive().catch(() => undefined);
+});
+chrome.tabs.onUpdated.addListener((_tabId, info) => {
+  if (info.groupId !== undefined) void keepBraisedTabsLive().catch(() => undefined);
+});
+// The author switched to the tab, so they should hear it.
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  void unmuteIfBraiserMuted(tabId).catch(() => undefined);
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void forgetTab(tabId).catch(() => undefined);
+});
+chrome.tabGroups.onUpdated.addListener(() => {
+  void keepBraisedTabsLive().catch(() => undefined);
+});
+void keepBraisedTabsLive().catch(() => undefined);
 
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
@@ -939,7 +990,7 @@ chrome.runtime.onMessage.addListener((message: PopupRequest | BridgeRuntimeReque
 async function handleRuntimeRequest(
   message: PopupRequest | BridgeRuntimeRequest | ContentOpenNewTabRequest,
   sender: chrome.runtime.MessageSender
-): Promise<PopupStatus | ActiveTabInfo | ReadablePage | PageSnapshot | unknown> {
+): Promise<PopupStatus | PopupTabInfo | ReadablePage | PageSnapshot | unknown> {
   if (message.type === "content.open_new_tab") {
     return openTabFromClick(sender.tab, message.url);
   }
@@ -950,9 +1001,26 @@ async function handleRuntimeRequest(
   return handlePopupRequest(message);
 }
 
+// D-0033: the popup's download buttons work on the page the author is looking at.
+async function getAuthorTab(): Promise<ActiveChromeTab> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab || typeof tab.id !== "number") throw new Error("No current tab");
+  return tab as ActiveChromeTab;
+}
+
+async function isBraised(tabId: number): Promise<boolean> {
+  return (await getBraisedTabs().catch(() => [] as ActiveChromeTab[])).some(candidate => candidate.id === tabId);
+}
+
+async function readAuthorTab<T>(read: (tabId: number) => Promise<T>): Promise<T> {
+  const tab = await getAuthorTab();
+  if (await isBraised(tab.id)) return read(tab.id);
+  throw new Error("当前页面不在 Braised 组里：把它拖进 Braised 组再下载");
+}
+
 async function handlePopupRequest(
   message: PopupRequest
-): Promise<PopupStatus | ActiveTabInfo | ReadablePage | PageSnapshot> {
+): Promise<PopupStatus | PopupTabInfo | ReadablePage | PageSnapshot> {
   switch (message.type) {
     case "popup.get_status":
       const { connectionState = "offline" } = await chrome.storage.local.get("connectionState") as {
@@ -963,12 +1031,14 @@ async function handlePopupRequest(
         connectionState,
         websocketUrl: BRAISER_WS_URL
       };
-    case "popup.get_active_tab":
-      return getActiveTabInfo();
+    case "popup.get_current_tab": {
+      const tab = await getAuthorTab();
+      return { title: tab.title ?? "", url: tab.url ?? "", braised: await isBraised(tab.id) };
+    }
     case "popup.get_runtime_dom":
-      return extractReadablePage();
+      return readAuthorTab((tabId) => extractReadablePage({ tabId }));
     case "popup.get_observed_output":
-      return observePage();
+      return readAuthorTab((tabId) => observePage({ tabId }));
     default:
       throw new Error("Unsupported popup request");
   }
