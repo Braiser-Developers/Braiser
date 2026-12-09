@@ -43,3 +43,4 @@ agent 发现这些情况时提醒作者，并给出候选名，由作者定名�
 
 | 文档 | 内容 | 状态 |
 |---|---|---|
+| [collaboration.md](collaboration.md) | 主 agent、维护者、三种操作和两种移交 | — |

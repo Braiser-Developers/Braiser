@@ -38,4 +38,5 @@
 | [2026-11-30-jd-snapshot-measurements](2026-11-30-jd-snapshot-measurements/README.md) | 京东搜索页的快照实测（v0.2.5–v0.2.7） | 已结束 |
 | [2026-12-02-password-in-snapshot](2026-12-02-password-in-snapshot/README.md) | 密码框的内容出现在快照和 Markdown 里 | 已结束 |
 | [2026-12-03-background-tab-not-rendering](2026-12-03-background-tab-not-rendering/README.md) | 后台标签页的正文不渲染，读出来只有导航 | 已结束 |
+| [2026-12-05-google-login-usage-feedback](2026-12-05-google-login-usage-feedback/README.md) | Google 登录时的使用反馈 | 已结束 |
 | [2026-12-09-design-migration](2026-12-09-design-migration/README.md) | 从 user-spec 迁移到 design 范式 | 已结束 |

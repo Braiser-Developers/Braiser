@@ -28,10 +28,9 @@ Braiser 现在走到哪了：正在进行的事，和要做的事，要做的按
 
 ## 等作者判断
 
-- 作者通读 `design/` 和 `AGENTS.md`，确认迁移没有把 agent 的推断写成作者的预期；重点是原则 P-01 到 P-06 和 spec 总览里的设计叙述。详情：[迁移事件](events/2026-12-09-design-migration/README.md)、[原则](design/principles/product.md)、[spec 总览](design/spec/overview.md)。
+- D-0035（去掉 Bridge 页）：前置已满足，Braiser 已经交给本项目维护者；什么时候开始，等作者说。详情：[D-0035]、[spec 总览「已知问题」](design/spec/overview.md)。
+- 三条使用反馈（Google 登录后 `list_tabs` / `observe` 仍是旧页面、`debug_inject_js` 在 accounts.google.com 返回 null、登录页网络超时）要不要修、先修哪个；等作者判断。详情：[事件](events/2026-12-05-google-login-usage-feedback/README.md)。
 
 ## 等前置
-
-- 去掉 Bridge 页，扩展的后台进程自己连 daemon，睡眠醒来后自己重连；等 Braiser 交给专门的项目 agent 维护，作者说"等我把braiser变成了另一个专门的项目agent维护，再做这个"（2026-12-03）。详情：[D-0035]、[spec 总览「已知问题」](design/spec/overview.md)。
 
 ## 搁置
