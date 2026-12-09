@@ -4,11 +4,11 @@
 - 状态：已结束
 - 是什么：作者要把仓库打扫干净：旧想法有效的放进 spec，无效的扔掉。agent 盘点后，作者逐条决定删什么、留什么。
 - 结论：旧定位、原始笔记和 agent-html 草稿被删除；下载功能保留；站点记忆移进愿景、标为保留待定；规则文件按当时的 user-spec 模板升级。
-- 参见：[D-0008](../../design/decisions/D-0008-user-spec-migration.md)、[D-0016](../../design/decisions/D-0016-observe-output-format.md)、[愿景](../../design/vision.md)
+- 参见：[事件：建立 user spec](../2026-11-12-user-spec-setup/README.md)、[D-0016](../../design/decisions/D-0016-observe-output-format.md)、[愿景](../../design/vision.md)
 
 ## 背景
 
-2026-11-12 建立 user spec 时（D-0008），早期的定位文档、作者的原始笔记和 agent-html 设计草稿原地保留，标成历史材料。2026-11-30 作者想把仓库打扫干净。agent 盘点后，作者说明 Braiser 最初是创业课的大作业（期末小组路演），旧定位里的很多目标是为了路演强行加的。
+2026-11-12 [建立 user spec](../2026-11-12-user-spec-setup/README.md)时，早期的定位文档、作者的原始笔记和 agent-html 设计草稿原地保留，标成历史材料。2026-11-30 作者想把仓库打扫干净。agent 盘点后，作者说明 Braiser 最初是创业课的大作业（期末小组路演），旧定位里的很多目标是为了路演强行加的。
 
 ## 做了什么
 

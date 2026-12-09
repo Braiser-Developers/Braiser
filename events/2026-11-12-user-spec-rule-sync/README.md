@@ -4,7 +4,7 @@
 - 状态：已结束
 - 是什么：作者更新 user-spec 技能后，要求按新版规则同步项目里的规则文件，并把需求总览改成按主题叙述。
 - 结论：五份规则文件按新版更新；总览改成按项目定位与当前远程需求叙述；旧材料保持原样。
-- 参见：[D-0008](../../design/decisions/D-0008-user-spec-migration.md)
+- 参见：[事件：建立 user spec](../2026-11-12-user-spec-setup/README.md)
 
 ## 作者当时的要求
 
@@ -12,10 +12,10 @@
 
 ## 做了什么
 
-- 逐段比较六份规则模板，更新 `AGENTS.md`、`user-spec/README.md` 和 `user-spec/vision.md` 的记录规则；其余三份模板规则正文相同，保留已有索引；决策索引增加记录并标注与 D-0008 的取代关系。
+- 逐段比较六份规则模板，更新 `AGENTS.md`、`user-spec/README.md` 和 `user-spec/vision.md` 的记录规则；其余三份模板规则正文相同，保留已有索引；决策索引增加记录，并标注与[建立 user spec](../2026-11-12-user-spec-setup/README.md)时记录规则的关系。
 - 总览只按项目定位与当前远程访问需求叙述，保留轻量级目标、远程 Linux Agent 操作本机浏览器，以及当前先支持浏览、点击、填写和读取内容的阶段范围。
 - SSH 方案和启动入口作为做法链接到已有决策，不另标"agent 注"。
-- 采用 user spec 的工作指令、旧材料保留为历史的确认，已经记录在 [D-0008](../../design/decisions/D-0008-user-spec-migration.md) 和材料归位文档中，不在总览重复。
+- 采用 user spec 的工作指令、旧材料保留为历史的确认，已经记录在 [建立 user spec](../2026-11-12-user-spec-setup/README.md) 和材料归位文档中，不在总览重复。
 - 旧定位、原始笔记和设计草稿保持原样，愿景不增加作者未确认的内容。
 
 ## 模板逐段核对结果

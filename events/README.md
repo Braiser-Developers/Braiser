@@ -23,6 +23,7 @@
 | [2026-11-12-stale-extension-connection](2026-11-12-stale-extension-connection/README.md) | 扩展重连时旧连接取消新请求 | 已结束 |
 | [2026-11-12-malformed-bridge-messages](2026-11-12-malformed-bridge-messages/README.md) | 非 JSON 的桥接消息让进程退出 | 已结束 |
 | [2026-11-12-request-timeout](2026-11-12-request-timeout/README.md) | 调用方的请求超时被 daemon 提前截断 | 已结束 |
+| [2026-11-12-user-spec-setup](2026-11-12-user-spec-setup/README.md) | 建立 user spec | 已结束 |
 | [2026-11-12-user-spec-rule-sync](2026-11-12-user-spec-rule-sync/README.md) | 同步 2026-11 版记录规则 | 已结束 |
 | [2026-11-13-extension-port-origin](2026-11-13-extension-port-origin/README.md) | 扩展端口不校验来源，任何本机进程都能冒充扩展 | 已结束 |
 | [2026-11-14-background-tab-first-group](2026-11-14-background-tab-first-group/README.md) | 新建 Braised 标签组时后台标签页跳到前台 | 已结束 |

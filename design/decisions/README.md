@@ -80,13 +80,13 @@ spec 只留结果；决策留下的是"当时在几个说得通的选项里，�
 
 ## 关于旧记录
 
-D-0001 到 D-0035 里的决策（D-0010、D-0031 已移到 `events/`）是从旧模板迁移过来的。其中一部分本来是"修 bug 记决策"：
+D-0001 到 D-0035 里的决策（D-0008、D-0010、D-0031 已移到 `events/`）是从旧模板迁移过来的。其中一部分本来是"修 bug 记决策"：
 
 - 纯缺陷修复的决策（D-0005、D-0006、D-0019、D-0022、D-0023、D-0025、D-0030）保留，因为技术文档和测试按编号引用它们；现象、原因和验证已经移到 `events/`，决策里只留链接。
 - 设计决策里的 bug 经过也移到了 `events/`，决策保留做法和优劣。
 - 以后新修的 bug 只记事件；修法本身值得比较时，另记一条决策。
 - 旧决策里的"部分被取代"在新格式里没有对应状态，用 `superseded（部分被 … 取代）` 写清取代者和范围。
-- D-0010（同步 2026-11 版记录规则）和 D-0031（清理早期材料）记录的是规则同步和仓库清理，属于一次性的工作，已移到 `events/`；编号不再使用。
+- D-0008（建立 user spec）、D-0010（同步 2026-11 版记录规则）、D-0031（清理早期材料）和 D-0036（迁移到 design 范式）记录的是建立、同步、清理和迁移，属于一次性的工作，已移到 `events/`；编号不再使用。
 
 ## 索引
 
@@ -99,7 +99,6 @@ D-0001 到 D-0035 里的决策（D-0010、D-0031 已移到 `events/`）是从旧
 | [D-0005](D-0005-extension-replacement.md) | 修复旧扩展连接取消新连接请求的问题 | implemented | 正常选定 |
 | [D-0006](D-0006-malformed-bridge-messages.md) | 修复桥接消息解析异常导致进程退出的问题 | implemented | 正常选定 |
 | [D-0007](D-0007-timeouts-and-reconnection.md) | 统一桥接超时并明确动作结果未知 | implemented | 正常选定 |
-| [D-0008](D-0008-user-spec-migration.md) | 建立 user spec 并保留旧材料的来源边界 | superseded（→ D-0036） | 正常选定 |
 | [D-0009](D-0009-existing-markdown-pipeline.md) | 保留既有 Markdown 转换依赖与执行位置 | implemented | 正常选定 |
 | [D-0011](D-0011-extension-port-origin.md) | 扩展端口只接受 Chrome 扩展来源的连接 | implemented | 正常选定 |
 | [D-0012](D-0012-internal-cdp.md) | Braiser 内部可以使用 CDP，Agent 只用固定动作 | implemented | 正常选定 |
@@ -125,4 +124,3 @@ D-0001 到 D-0035 里的决策（D-0010、D-0031 已移到 `events/`）是从旧
 | [D-0033](D-0033-live-tabs-without-focus.md) | Braised 组里每个标签页都一直活着，去掉 Agent 焦点 | implemented | 正常选定 |
 | [D-0034](D-0034-close-tabs-when-done.md) | 工具说明提示 Agent 任务做完就关掉自己开的标签页 | implemented | 随便选的 |
 | [D-0035](D-0035-connect-from-background.md) | 去掉 Bridge 页，扩展的后台进程自己连 daemon | planned | 正常选定 |
-| [D-0036](D-0036-design-migration.md) | 从 user-spec 迁移到 design 范式 | implemented | 正常选定 |
