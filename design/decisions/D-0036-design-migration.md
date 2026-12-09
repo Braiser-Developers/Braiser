@@ -3,7 +3,7 @@
 - 状态：implemented
 - 重要性：正常选定
 - 日期：2026-12-09
-- 参见：[事件：从 user-spec 迁移到 design 范式](../../events/2026-12-09-design-migration/README.md)、[D-0010]、[D-0031]
+- 参见：[事件：从 user-spec 迁移到 design 范式](../../events/2026-12-09-design-migration/README.md)、[事件：同步 2026-11 版记录规则](../../events/2026-11-12-user-spec-rule-sync/README.md)、[事件：清理早期材料](../../events/2026-11-30-clean-up-early-materials/README.md)
 
 ## 主题和方案
 
@@ -14,7 +14,7 @@
 - `user-spec/` 的内容移到 `design/`；总览移到 `design/spec/overview.md`；愿景、概念、讨论记录跟着走。
 - AGENTS.md、design/README.md、各层 README、STATUS.md、events/README.md、docs/README.md 换成新版规则；保留 Braiser 的红线和"作者/用户"用词约定。
 - 从总览里提出 P-01 到 P-06 六条原则，放在 `design/principles/product.md`，请作者确认。
-- 35 条决策转成新格式：状态改为 planned/implemented/superseded，增加重要性，正文按"主题和方案 / 备选方案 / 与备选方案的优劣"重组，引用改成 `[D-NNNN]` 脚注写法，文件改名成 `D-NNNN-...`。
+- 33 条旧决策转成新格式（原有的 D-0010、D-0031 是一次性工作，已归入 events/）：状态改为 planned/implemented/superseded，增加重要性，正文按"主题和方案 / 备选方案 / 与备选方案的优劣"重组，引用改成 `[D-NNNN]` 脚注写法，文件改名成 `D-NNNN-...`。
 - 决策里的「修复的 bug」和「实测」移到 `events/`，决策保留一段"修复经过"链接；纯缺陷修复的旧决策保留，因为文档和测试按编号引用它们。以后新修的 bug 只记事件。
 - 总览按新范式重写：去掉对作者原话的引用，改成设计叙述，引用 `[P-NN]` 和 `[D-NNNN]`；补上"分成哪几部分"和"已知问题"。
 - `TODO.md` 的内容并进 `STATUS.md`；[D-0035] 放在「等前置」。

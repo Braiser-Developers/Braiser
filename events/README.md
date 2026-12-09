@@ -33,6 +33,7 @@
 | [2026-11-30-click-opens-foreground-tab](2026-11-30-click-opens-foreground-tab/README.md) | 点击打开的新标签页把作者拉到浏览器桌面 | 已结束 |
 | [2026-11-30-empty-inline-text](2026-11-30-empty-inline-text/README.md) | 无名图片元素后面多出一个空的冒号 | 已结束 |
 | [2026-11-30-title-changes-after-load](2026-11-30-title-changes-after-load/README.md) | 页面加载完才改标题，create_tab 返回了通用标题 | 已结束 |
+| [2026-11-30-clean-up-early-materials](2026-11-30-clean-up-early-materials/README.md) | 清理早期材料 | 已结束 |
 | [2026-11-30-jd-snapshot-measurements](2026-11-30-jd-snapshot-measurements/README.md) | 京东搜索页的快照实测（v0.2.5–v0.2.7） | 已结束 |
 | [2026-12-02-password-in-snapshot](2026-12-02-password-in-snapshot/README.md) | 密码框的内容出现在快照和 Markdown 里 | 已结束 |
 | [2026-12-03-background-tab-not-rendering](2026-12-03-background-tab-not-rendering/README.md) | 后台标签页的正文不渲染，读出来只有导航 | 已结束 |
