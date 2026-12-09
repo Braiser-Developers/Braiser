@@ -1,17 +1,18 @@
 # 文件架构与职责
+设计见 [spec 总览](../design/spec/overview.md)。
 
-依据：[D-0001](../user-spec/decisions/0001-existing-browser-architecture.md)、[D-0002](../user-spec/decisions/0002-remote-access.md)。
+依据：[D-0001]、[D-0002]。
 
 ## 维护层
 
 | 文件 | 职责 |
 |---|---|
-| [AGENTS.md](../AGENTS.md) | 作者合作规则，属于 user spec |
-| [user-spec/README.md](../user-spec/README.md) | 作者预期和决策维护规则 |
-| [user-spec/overview.md](../user-spec/overview.md) | 本次确认的作者预期 |
-| [user-spec/decisions/README.md](../user-spec/decisions/README.md) | 实现决策索引 |
+| [AGENTS.md](../AGENTS.md) | 合作规则，属于 design |
+| [design/README.md](../design/README.md) | 设计规则与索引 |
+| [design/spec/overview.md](../design/spec/overview.md) | 设计总览 |
+| [design/decisions/README.md](../design/decisions/README.md) | 实现决策索引 |
 | [references/README.md](../references/README.md) | 外部事实索引 |
-| [docs/README.md](README.md) | 当前技术文档和历史材料索引 |
+| [docs/README.md](README.md) | 技术文档索引 |
 
 ## MCP 与本机服务
 
@@ -58,9 +59,9 @@ Bridge 页面保持 WebSocket，避免 MV3 service worker 休眠中断长连接�
 
 ## 辅助脚本与构建
 
-[setup-markdown.mjs](../scripts/setup-markdown.mjs) 创建项目 Python 环境；[预处理脚本](../scripts/preprocess-markdown-html.py) 和 [MarkItDown 包装](../scripts/markitdown-braiser.py) 保留数学内容。依据见 [D-0009](../user-spec/decisions/0009-existing-markdown-pipeline.md)。
+[setup-markdown.mjs](../scripts/setup-markdown.mjs) 创建项目 Python 环境；[预处理脚本](../scripts/preprocess-markdown-html.py) 和 [MarkItDown 包装](../scripts/markitdown-braiser.py) 保留数学内容。依据见 [D-0009]。
 
-[build-info.mjs](../scripts/build-info.mjs) 按源码算构建号并写入两个 dist 目录，[sync-version.mjs](../scripts/sync-version.mjs) 由 `npm version` 调用、把版本同步到 mcp 和扩展，依据见 [D-0021](../user-spec/decisions/0021-versioning.md)。[build-extension.mjs](../scripts/build-extension.mjs) 用 esbuild 打包扩展（并编译进构建号），[vendor-playwright.mjs](../scripts/vendor-playwright.mjs) 从固定版本复制 Playwright 代码，依据见 [D-0015](../user-spec/decisions/0015-extension-bundling-and-e2e.md)。
+[build-info.mjs](../scripts/build-info.mjs) 按源码算构建号并写入两个 dist 目录，[sync-version.mjs](../scripts/sync-version.mjs) 由 `npm version` 调用、把版本同步到 mcp 和扩展，依据见 [D-0021]。[build-extension.mjs](../scripts/build-extension.mjs) 用 esbuild 打包扩展（并编译进构建号），[vendor-playwright.mjs](../scripts/vendor-playwright.mjs) 从固定版本复制 Playwright 代码，依据见 [D-0015]。
 
 [根 package.json](../package.json) 提供 build、mcp、daemon、remote、test、test:e2e、vendor:playwright 和原 CLI 命令。[mcp/package.json](../mcp/package.json) 保留原 bin 并增加 braiser 入口。构建输出到 extension/dist 与 mcp/dist，不跟踪产物，不直接编辑。
 

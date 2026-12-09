@@ -1,4 +1,5 @@
 # HTML Normalization 与 Markdown Conversion 协议
+设计见 [spec 总览](../design/spec/overview.md)。
 
 本文档定义“当前网页运行时 DOM -> Markdown”的本地接口协议。CLI 和 MCP tool
 都应该复用同一套协议，不应在其他层重新实现 KaTeX 或 MarkItDown 处理逻辑。
@@ -170,4 +171,4 @@ downloads/<timestamp>-<page>-runtime-dom-preprocessed.html
 
 ## 远程模式
 
-依据：[D-0009](../user-spec/decisions/0009-existing-markdown-pipeline.md)。MCP 在 Linux 时，转换也在 Linux 运行；标准安装仍需准备项目本地 Python 环境。读取结果直接返回 Agent，远程不暴露保存页面工具。
+依据：[D-0009]。MCP 在 Linux 时，转换也在 Linux 运行；标准安装仍需准备项目本地 Python 环境。读取结果直接返回 Agent，远程不暴露保存页面工具。

@@ -1,6 +1,7 @@
 # 远程 Agent 操作本机浏览器
+设计见 [spec 总览](../design/spec/overview.md)。
 
-设计依据：[D-0002](../user-spec/decisions/0002-remote-access.md)、[D-0003](../user-spec/decisions/0003-credentials-and-tools.md)、[D-0018](../user-spec/decisions/0018-remote-tunnel-switch.md)。
+设计依据：[D-0002]、[D-0003]、[D-0018]。
 
 ## 运行位置
 
@@ -79,7 +80,7 @@ BRAISER_TOKEN_FILE = "/home/<user>/.braiser/remote-token"
 
 远程允许状态、标签页管理、observe、act 和 page.extract_readable_text。上传、下载、保存页面及任意 JS/CDP 调试工具在远程工具列表与调用入口禁用；daemon 也按 remote-token 限制请求。网页自身的点击或提交仍可能触发下载，工具限制不等同于网页行为审查。
 
-正文读取在 Linux 进行 Markdown 转换，结果直接返回 Agent；不提供跨机器文件搬运。没有共享的焦点：每个工具都指明标签页（读页面带 tabId，act 按快照找标签页），几个 Agent 可以各用各的标签页；同一个标签页每次只留最新一份快照，所以同一时间只让一个 Agent 操作它（[D-0033](../user-spec/decisions/0033-live-tabs-without-focus.md)）。
+正文读取在 Linux 进行 Markdown 转换，结果直接返回 Agent；不提供跨机器文件搬运。没有共享的焦点：每个工具都指明标签页（读页面带 tabId，act 按快照找标签页），几个 Agent 可以各用各的标签页；同一个标签页每次只留最新一份快照，所以同一时间只让一个 Agent 操作它（[D-0033]）。
 
 SSH 默认只申请服务器回环地址，服务端应保持 `GatewayPorts no` 或允许精确绑定的 `clientspecified`；`GatewayPorts yes` 可能强制对外监听，实际启用时应核对。Token 补充隔离同服务器的其他进程，不防持有凭据或具有管理员权限的进程。服务端还需要允许 remote forwarding，具体 `AllowTcpForwarding` / `PermitListen` 由服务器配置决定。
 
@@ -93,7 +94,7 @@ SSH 默认只申请服务器回环地址，服务端应保持 `GatewayPorts no` 
 | tunnel state=retrying | 隧道断开或连不上，daemon 会自动重连；`npm run remote -- status` 显示上次错误 |
 | remote forwarding failed | 远程端口被占用、转发被禁或确认超时；daemon 会继续重试 |
 | daemonConnected=false | 隧道/本机 daemon 不可用，或凭据不对；查看 status 的 error |
-| extensionConnected=false | 打开本机扩展 Bridge 页面并检查扩展端口；扩展端口只接受 `chrome-extension://` 来源，其他来源得到 403（见 [D-0011](../user-spec/decisions/0011-extension-port-origin.md)） |
+| extensionConnected=false | 打开本机扩展 Bridge 页面并检查扩展端口；扩展端口只接受 `chrome-extension://` 来源，其他来源得到 403（见 [D-0011]） |
 | operation outcome is unknown | 动作可能已执行；重新 observe 后再决定，不直接重试提交 |
 
 ## 验证边界

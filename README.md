@@ -2,7 +2,7 @@
 
 Braiser 是让 Agent 操作浏览器的轻量级 MCP 工具。支持本机 Agent，以及通过 SSH 反向隧道连接本机浏览器的远程 Linux Agent。MCP 与本地 daemon 分开，多个 MCP 会话可复用桥接连接；没有共享的页面焦点，几个 Agent 可以各用各的标签页。
 
-作者预期见 [user spec](user-spec/README.md)，维护规则见 [AGENTS.md](AGENTS.md)，设计选择见 [决策索引](user-spec/decisions/README.md)。
+设计见 [设计文档](design/README.md)，维护规则见 [AGENTS.md](AGENTS.md)，设计选择见 [决策索引](design/decisions/README.md)。
 
 ## 远程访问
 
@@ -49,7 +49,7 @@ Chrome 扩展 debug bridge
 
 ## 版本
 
-版本号只在根目录 `package.json` 里改，用 `npm version 0.3.0`（或 `minor`、`patch`）升级，会自动同步到 `mcp/package.json` 和扩展的 `manifest.json`，并提交、打标签。每次构建还会按源码算出一个构建号。`braiser.status` 报告各部分正在运行的版本和构建号；扩展重新构建了但没在 `chrome://extensions` 重新加载、daemon 是旧进程、会话的 MCP 是旧进程，或服务器副本和浏览器主机不一致时，会在 `warnings` 里给出提示。做法见 [D-0021](user-spec/decisions/0021-versioning.md)。
+版本号只在根目录 `package.json` 里改，用 `npm version 0.3.0`（或 `minor`、`patch`）升级，会自动同步到 `mcp/package.json` 和扩展的 `manifest.json`，并提交、打标签。每次构建还会按源码算出一个构建号。`braiser.status` 报告各部分正在运行的版本和构建号；扩展重新构建了但没在 `chrome://extensions` 重新加载、daemon 是旧进程、会话的 MCP 是旧进程，或服务器副本和浏览器主机不一致时，会在 `warnings` 里给出提示。做法见 [D-0021]。
 
 ## 安装依赖
 
@@ -117,7 +117,7 @@ TypeScript 源码位于 `extension/src/` 和 `mcp/src/`。构建产物输出到 
 
 ## 运行方式
 
-Braiser 只操作标题为 `Braised` 的 tab group 里的页面，没有时 `browser.create_tab` 会新建这个组。读页面的工具都要指明 tabId，没有默认的页面；`browser.act` 和 `browser.upload` 按快照找到页面。组里的页面一直挂着调试器、开着焦点模拟，所以在后台也照常渲染，Chrome 窗口顶上会有"正在调试此浏览器"的提示条；在提示条上点"取消"后 Braiser 不再自动挂上，重新加载扩展才恢复。组里在后台的页面由 Braiser 静音，切过去看时解除。详见 [D-0033](user-spec/decisions/0033-live-tabs-without-focus.md)。
+Braiser 只操作标题为 `Braised` 的 tab group 里的页面，没有时 `browser.create_tab` 会新建这个组。读页面的工具都要指明 tabId，没有默认的页面；`browser.act` 和 `browser.upload` 按快照找到页面。组里的页面一直挂着调试器、开着焦点模拟，所以在后台也照常渲染，Chrome 窗口顶上会有"正在调试此浏览器"的提示条；在提示条上点"取消"后 Braiser 不再自动挂上，重新加载扩展才恢复。组里在后台的页面由 Braiser 静音，切过去看时解除。详见 [D-0033]。
 
 通常只需要由 MCP 客户端以 stdio 方式启动 `mcp/dist/server.js`。Codex 的配置示例（路径按实际位置调整）：
 
@@ -163,7 +163,7 @@ npm run cli -- observe [tabId]   # dom、markdown 等同理；不写 tabId 时�
 - `browser.list_tabs`：列出 `Braised` tab group 中的页面：tabId、标题、URL、是否在 Chrome 前台（`active`）、是否还在加载、是否活着（`live`）；你在提示条上点了"取消"时带 `livePaused: true`。
 - `browser.create_tab`：在 `Braised` tab group 中创建新 tab，返回它的 tabId。默认在后台打开，不切换你眼前的页面；只有需要你看或亲手操作（登录、验证）时，Agent 才传 `active: true`。
 - `browser.open_tab`：在指定 tab 中打开 URL；不带 tabId 时新开一个 tab。
-- `browser.close_tab`：关闭指定 tab，返回剩下的页面。工具说明提示 Agent：任务做完就关掉自己开的页面，除非你还要看、还要接着操作，或者后面的步骤要用（[D-0034](user-spec/decisions/0034-close-tabs-when-done.md)）。
+- `browser.close_tab`：关闭指定 tab，返回剩下的页面。工具说明提示 Agent：任务做完就关掉自己开的页面，除非你还要看、还要接着操作，或者后面的步骤要用（[D-0034]）。
 - `browser.show_tab`：把指定 tab 和它的窗口切到前台给你看；读页面、操作都不需要它。
 - `browser.download`：通过 Chrome 原生下载管理器下载 URL 到默认下载目录；相对 URL 基于 tabId 指定的页面解析，可选传入默认目录下的文件名。
 - `browser.observe`：返回 tabId 指定页面的缩进大纲（角色、名称、全部文字、表单当前值和状态），可操作元素带编号，iframe 内编号带 `F1` 前缀。格式见 [页面观察与操作](docs/observe_act.md)。

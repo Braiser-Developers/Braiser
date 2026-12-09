@@ -1,4 +1,5 @@
 # 代码设计规范
+设计见 [spec 总览](../design/spec/overview.md)。
 
 用于代码完成后的人工/Agent 自查。这里记录的是编译不一定能发现、但容易影响可维护性的点。
 
@@ -46,7 +47,7 @@ const fileName = `${dateStamp()}-${slugify(pageName)}.md`;
 
 ## 远程改造后的职责补充
 
-依据：[D-0002](../user-spec/decisions/0002-remote-access.md)、[D-0003](../user-spec/decisions/0003-credentials-and-tools.md)、[D-0018](../user-spec/decisions/0018-remote-tunnel-switch.md)。
+依据：[D-0002]、[D-0003]、[D-0018]。
 
 - daemon.ts 保留进程入口，监听、认证、路由移到 daemon-server.ts。
 - config.ts、auth.ts、policy.ts 分别管理配置、凭据和能力集合。
