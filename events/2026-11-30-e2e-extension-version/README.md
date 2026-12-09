@@ -4,7 +4,7 @@
 - 状态：已结束
 - 是什么：端到端测试的准备步骤只等扩展连上 daemon，没等扩展报告版本，导致版本断言拿到 `undefined`。
 - 结论：准备步骤等到 `daemon.status` 里已经有扩展版本再开始测试。
-- 参见：[D-0023](../../design/decisions/D-0023-e2e-wait-for-extension-version.md)、[D-0021](../../design/decisions/D-0021-versioning.md)
+- 参见：[D-0021](../../design/decisions/D-0021-versioning.md)
 
 ## 现象
 

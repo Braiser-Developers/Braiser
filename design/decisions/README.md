@@ -80,13 +80,13 @@ spec 只留结果；决策留下的是"当时在几个说得通的选项里，�
 
 ## 关于旧记录
 
-D-0001 到 D-0035 里的决策（D-0008、D-0010、D-0031 已移到 `events/`）是从旧模板迁移过来的。其中一部分本来是"修 bug 记决策"：
+D-0001 到 D-0035 里保留下来的决策是从旧模板迁移过来的。
 
-- 纯缺陷修复的决策（D-0005、D-0006、D-0019、D-0022、D-0023、D-0025、D-0030）保留，因为技术文档和测试按编号引用它们；现象、原因和验证已经移到 `events/`，决策里只留链接。
+- 纯缺陷修复的旧决策（D-0005、D-0006、D-0019、D-0023）已经删掉：它们没有真实的备选，只剩指向事件的壳。技术文档、代码注释和测试改为直接引用事件。
+- 建立、同步规则、清理材料和迁移（D-0008、D-0010、D-0031、D-0036）是一次性的工作，已经移到或并入 `events/`；这些编号不再使用。
 - 设计决策里的 bug 经过也移到了 `events/`，决策保留做法和优劣。
 - 以后新修的 bug 只记事件；修法本身值得比较时，另记一条决策。
 - 旧决策里的"部分被取代"在新格式里没有对应状态，用 `superseded（部分被 … 取代）` 写清取代者和范围。
-- D-0008（建立 user spec）、D-0010（同步 2026-11 版记录规则）、D-0031（清理早期材料）和 D-0036（迁移到 design 范式）记录的是建立、同步、清理和迁移，属于一次性的工作，已移到 `events/`；编号不再使用。
 
 ## 索引
 
@@ -96,8 +96,6 @@ D-0001 到 D-0035 里的决策（D-0008、D-0010、D-0031 已移到 `events/`）
 | [D-0002](D-0002-remote-access.md) | 采用 SSH 反向隧道并区分本机与远程模式 | implemented | 正常选定 |
 | [D-0003](D-0003-credentials-and-tools.md) | 用两种凭据在 daemon 和 MCP 同时限制远程能力 | implemented | 正常选定 |
 | [D-0004](D-0004-foreground-ssh-launcher.md) | 用前台入口管理一条独立 SSH 隧道 | superseded（→ D-0018） | 正常选定 |
-| [D-0005](D-0005-extension-replacement.md) | 修复旧扩展连接取消新连接请求的问题 | implemented | 正常选定 |
-| [D-0006](D-0006-malformed-bridge-messages.md) | 修复桥接消息解析异常导致进程退出的问题 | implemented | 正常选定 |
 | [D-0007](D-0007-timeouts-and-reconnection.md) | 统一桥接超时并明确动作结果未知 | implemented | 正常选定 |
 | [D-0009](D-0009-existing-markdown-pipeline.md) | 保留既有 Markdown 转换依赖与执行位置 | implemented | 正常选定 |
 | [D-0011](D-0011-extension-port-origin.md) | 扩展端口只接受 Chrome 扩展来源的连接 | implemented | 正常选定 |
@@ -108,11 +106,9 @@ D-0001 到 D-0035 里的决策（D-0008、D-0010、D-0031 已移到 `events/`）
 | [D-0016](D-0016-observe-output-format.md) | observe 的输出格式与 iframe 拼接 | superseded（部分：D-0029） | 正常选定 |
 | [D-0017](D-0017-lossless-snapshot-compaction.md) | 不丢可见信息的快照压缩 | implemented | 正常选定 |
 | [D-0018](D-0018-remote-tunnel-switch.md) | 远程隧道改为开关，由 daemon 维持 | implemented | 正常选定 |
-| [D-0019](D-0019-background-tab-new-group.md) | 修复新建 Braised 标签组时后台标签页跳到前台 | implemented | 正常选定 |
 | [D-0020](D-0020-background-tabs-by-default.md) | 标签页默认在后台打开 | superseded（部分：D-0033） | 正常选定 |
 | [D-0021](D-0021-versioning.md) | 统一版本号，各部分报告构建号并提示未更新的部分 | implemented | 正常选定 |
 | [D-0022](D-0022-wait-for-navigation.md) | 打开标签页等页面加载完再返回 | implemented | 正常选定 |
-| [D-0023](D-0023-e2e-wait-for-extension-version.md) | 修复端到端测试在扩展报告版本之前就检查版本 | implemented | 随便选的 |
 | [D-0024](D-0024-click-with-user-gesture.md) | 点击通过 CDP 带用户手势执行 | superseded（部分：D-0026） | 正常选定 |
 | [D-0025](D-0025-open-tab-creates-when-none.md) | 没有 Braised 标签页时 open_tab 自动新建一个 | superseded（部分：D-0033） | 正常选定 |
 | [D-0026](D-0026-open-new-tabs-from-clicks-in-background.md) | 点击要打开的新标签页由扩展在后台打开 | implemented | 正常选定 |

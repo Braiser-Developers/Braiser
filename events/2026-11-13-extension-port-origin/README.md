@@ -4,7 +4,7 @@
 - 状态：已结束
 - 是什么：daemon 的扩展端口（`127.0.0.1:17832`）没有来源校验，又实行"新连接顶替旧连接"，本机任何能连到回环地址的东西都能冒充扩展。
 - 结论：扩展端口在 WebSocket 握手时检查 Origin，只接受 `chrome-extension://<32 位扩展 ID>`，其余来源和没有 Origin 的连接返回 403，不进入顶替流程。
-- 参见：[D-0011](../../design/decisions/D-0011-extension-port-origin.md)、[D-0003](../../design/decisions/D-0003-credentials-and-tools.md)、[D-0005](../../design/decisions/D-0005-extension-replacement.md)
+- 参见：[D-0011](../../design/decisions/D-0011-extension-port-origin.md)、[D-0003](../../design/decisions/D-0003-credentials-and-tools.md)、[事件：扩展重连时旧连接取消新请求](../2026-11-12-stale-extension-connection/README.md)
 
 ## 现象
 
@@ -12,7 +12,7 @@
 
 ## 原因
 
-扩展端口的 `WebSocketServer` 没有 `verifyClient`，[D-0005] 的顶替逻辑对所有连接一视同仁。
+扩展端口的 `WebSocketServer` 没有 `verifyClient`；扩展替换又让新连接顶替旧连接（见[事件：扩展重连时旧连接取消新请求](../2026-11-12-stale-extension-connection/README.md)），顶替逻辑对所有连接一视同仁。
 
 ## 为什么原来的做法会出 bug
 

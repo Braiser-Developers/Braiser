@@ -152,7 +152,7 @@ async function setup(t) {
 
   const bridge = new ExtensionBridge(`ws://127.0.0.1:${daemon.ports.client}`, localToken, 60000);
   t.after(() => bridge.close());
-  // D-0023: the extension reports its build a moment after it connects; wait for both.
+  // events/2026-11-30-e2e-extension-version: the extension reports its build a moment after it connects; wait for both.
   for (let i = 0; i < 50; i++) {
     const status = await bridge.status();
     if (status.extensionConnected && status.versions?.extension) break;
@@ -249,7 +249,7 @@ test('observe shows current form state, shadow DOM, iframes and full text; act r
   assert.equal(stale.ok, false);
 });
 
-test('creating the Braised group keeps a background tab in the background (D-0019)', async t => {
+test('creating the Braised group keeps a background tab in the background (event 2026-11-14-background-tab-first-group)', async t => {
   const { bridge, origin } = await setup(t);
   const created = await bridge.request('browser.create_tab', { url: `${origin}/next.html`, active: false });
   assert.equal(created.active, false);

@@ -4,7 +4,7 @@
 - 状态：已结束
 - 是什么：没有 Braised 标签组时，`create_tab` 传 `active: false` 仍把新标签页放到前台。
 - 结论：创建标签组所用的第一个标签页也遵守 `active` 参数。
-- 参见：[D-0019](../../design/decisions/D-0019-background-tab-new-group.md)、[D-0020](../../design/decisions/D-0020-background-tabs-by-default.md)
+- 参见：[D-0020](../../design/decisions/D-0020-background-tabs-by-default.md)
 
 ## 现象
 
@@ -25,3 +25,7 @@
 ## 怎么验证
 
 端到端测试 `creating the Braised group keeps a background tab in the background (D-0019)` 在全新的浏览器里（没有 Braised 组）创建后台标签页，断言返回的 `active` 为 false；去掉修复后该测试失败。
+
+## 更正
+
+- 2026-12-09：测试名里的 `(D-0019)` 已去掉，改为直接引用本事件；D-0019 不再保留为决策。

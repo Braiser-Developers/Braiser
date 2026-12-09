@@ -26,7 +26,7 @@ Linux Agent → Linux MCP stdio → Linux 回环 27833 → 本机发起的 SSH �
 
 braiser.status 包含 MCP 模式、端点、daemonConnected、extensionConnected；连接成功还返回 protocolVersion=2 和凭据对应的 clientMode。连接失败返回可定位的 error，不泄漏 token。
 
-daemon 重新映射请求 ID，避免多个客户端 ID 冲突。动作超时或断线可能意味着已执行、响应丢失，返回结果未知；重连不重放动作。扩展替换和解析错误处理见 [D-0005]、[D-0006]、[D-0007]。
+daemon 重新映射请求 ID，避免多个客户端 ID 冲突。动作超时或断线可能意味着已执行、响应丢失，返回结果未知；重连不重放动作。扩展替换和解析错误处理见 [事件：扩展重连时旧连接取消新请求](../events/2026-11-12-stale-extension-connection/README.md)、[事件：非 JSON 的桥接消息让进程退出](../events/2026-11-12-malformed-bridge-messages/README.md)、[D-0007]。
 
 ## 验证与边界
 

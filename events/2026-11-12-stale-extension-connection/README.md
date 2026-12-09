@@ -4,7 +4,6 @@
 - 状态：已结束
 - 是什么：扩展替换连接时，旧 socket 的异步 close 把新连接的请求误报为失败。
 - 结论：替换连接前终止旧请求；close/message 回调只处理当前扩展 socket，旧连接不能影响新请求。
-- 参见：[D-0005](../../design/decisions/D-0005-extension-replacement.md)
 
 ## 现象
 

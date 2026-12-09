@@ -4,7 +4,6 @@
 - 状态：已结束
 - 是什么：daemon 和 MCP bridge 对响应直接 `JSON.parse`，异常逃出事件回调，可能让进程退出。
 - 结论：对响应做 JSON 与基本 envelope 校验；错误消息按来源报告，不退出 daemon。
-- 参见：[D-0006](../../design/decisions/D-0006-malformed-bridge-messages.md)
 
 ## 现象
 

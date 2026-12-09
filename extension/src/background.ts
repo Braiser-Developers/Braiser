@@ -385,7 +385,7 @@ async function getOrCreateBraisedGroup(
     return { group };
   }
 
-  // D-0019: creating the group must not bring a background tab to the front.
+  // events/2026-11-14-background-tab-first-group: creating the group must not bring a background tab to the front.
   const createdTab = assertTabId(await chrome.tabs.create({
     url: normalizeOptionalUrl(initialUrl),
     active

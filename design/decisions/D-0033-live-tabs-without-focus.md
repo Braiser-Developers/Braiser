@@ -3,7 +3,7 @@
 - 状态：implemented
 - 重要性：正常选定
 - 日期：2026-12-03
-- 参见：[D-0001]、[D-0012]、[D-0019]、[D-0020]、[D-0025]；[事件：后台标签页的正文不渲染](../../events/2026-12-03-background-tab-not-rendering/README.md)
+- 参见：[D-0001]、[D-0012]、[D-0020]、[D-0025]；[事件：后台标签页的正文不渲染](../../events/2026-12-03-background-tab-not-rendering/README.md)
 
 ## 主题和方案
 

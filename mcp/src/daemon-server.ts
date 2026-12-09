@@ -99,7 +99,7 @@ export class BraiserDaemon {
   }
 
   private connectExtension(socket: WebSocket): void {
-    // D-0005: the old socket must not cancel requests sent to its replacement.
+    // events/2026-11-12-stale-extension-connection: the old socket must not cancel requests sent to its replacement.
     this.rejectPending("Chrome extension replaced; operation outcome is unknown. Observe again before retrying.");
     this.extension?.terminate();
     this.extension = socket;
