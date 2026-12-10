@@ -3,7 +3,16 @@
   "name": "Braiser",
   "version": "0.3.0",
   "description": "让 Agent 通过 MCP 操作浏览器的轻量级工具。",
-  "permissions": ["activeTab", "debugger", "downloads", "scripting", "storage", "tabGroups", "tabs"],
+  "permissions": [
+    "activeTab",
+    "alarms",
+    "debugger",
+    "downloads",
+    "scripting",
+    "storage",
+    "tabGroups",
+    "tabs"
+  ],
   "host_permissions": [
     "ws://127.0.0.1:17832/*",
     "<all_urls>"
@@ -15,5 +24,6 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "Braiser"
-  }
+  },
+  "minimum_chrome_version": "116"
 }

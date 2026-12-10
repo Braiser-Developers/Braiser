@@ -13,14 +13,14 @@ Braiser 是一个简易的 MCP 工具，给 Agent 提供轻量的浏览器操作
 
 | 部分 | 做什么 | 技术文档 |
 |---|---|---|
-| Chrome 扩展 | 在 Braised 标签组里执行 observe/act，维护活着的标签页；提供弹窗和 Bridge 页 | [页面观察与操作](../../docs/observe_act.md) |
+| Chrome 扩展 | 在 Braised 标签组里执行 observe/act，维护活着的标签页；后台进程自己连接 daemon，提供弹窗 | [页面观察与操作](../../docs/observe_act.md) |
 | daemon | 本机常驻进程，连接扩展和客户端，转发请求，维持远程隧道 | [当前 MVP 架构](../../docs/mvp_architecture.md) |
 | MCP server | 以 stdio 暴露工具，按 local/remote 身份过滤能力 | [当前 MVP 架构](../../docs/mvp_architecture.md) |
 | 远程访问 | Linux 上的 Agent 经 SSH 反向隧道操作本机浏览器 | [远程访问](../../docs/remote-access.md) |
 | Markdown 转换 | 在 MCP 所在机器把页面转成 Markdown | [Markdown 协议](../../docs/markdown_pipeline.md) |
 | 下载 | 扩展弹窗和命令行下载页面 DOM 或 Markdown | [文件架构](../../docs/file_architecture.md) |
 
-本机链路：Agent → MCP（stdio）→ daemon（WebSocket）→ 扩展 Bridge 页 → content script → 页面。远程链路：Linux 上的 MCP → SSH 反向隧道（服务器 `127.0.0.1:27833` → 本机 `127.0.0.1:17833`）→ 本机 daemon → 扩展 [D-0002]。
+本机链路：Agent → MCP（stdio）→ daemon（WebSocket）→ 扩展后台进程 → content script → 页面。远程链路：Linux 上的 MCP → SSH 反向隧道（服务器 `127.0.0.1:27833` → 本机 `127.0.0.1:17833`）→ 本机 daemon → 扩展 [D-0002]。
 
 ## 标签页模型
 
@@ -84,7 +84,6 @@ Braiser 最初是作者创业课的大作业，当时为了路演加过按风险
 
 ## 已知问题
 
-- 扩展要靠手动打开 Bridge 页才能连上 daemon；去掉 Bridge 页、改由扩展后台进程自己连接还没实现 [D-0035]（planned）。
 - 跨源 iframe 里的文件输入框无法用 `browser.upload` 设置 [D-0016]。
 - 页面依赖 `window.open` 返回值或 `window.opener` 的弹窗不能用；表单以 `target="_blank"` 提交等少数情况仍可能被 Chrome 拦下或在前台打开 [D-0026]。
 - 浏览器原生对话框（alert、confirm）会阻塞页面，Braiser 无法报告 [D-0014]。

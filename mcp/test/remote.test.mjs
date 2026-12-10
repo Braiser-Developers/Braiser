@@ -88,6 +88,16 @@ test('authentication rejects missing/wrong tokens; status diagnoses extension st
   await assert.rejects(ensureDaemon(f.remote, clientConfig({})), /local-token/);
 });
 
+test('the daemon echoes extension keepalives so the extension can probe a dead socket', async t => {
+  const f = await fixture(t);
+  const extension = await f.connectExtension();
+  const reply = once(extension, 'message');
+  extension.send(JSON.stringify({ type: 'keepalive' }));
+  const [bytes] = await reply;
+  assert.deepEqual(JSON.parse(bytes.toString()), { type: 'keepalive' });
+  assert.equal((await f.local.status()).extensionConnected, true);
+});
+
 test('remote boundaries are enforced by both MCP and daemon, local tools still work', async t => {
   const f = await fixture(t);
   const extension = await f.connectExtension();

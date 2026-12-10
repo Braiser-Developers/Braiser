@@ -24,7 +24,7 @@ await Promise.all([
   }),
   build({
     ...common,
-    entryPoints: ["background", "popup", "debug"].map((name) => path.join(src, `${name}.ts`)),
+    entryPoints: ["background", "popup"].map((name) => path.join(src, `${name}.ts`)),
     outdir,
     format: "esm"
   })

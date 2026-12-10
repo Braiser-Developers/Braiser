@@ -41,3 +41,4 @@
 | [2026-12-05-google-login-usage-feedback](2026-12-05-google-login-usage-feedback/README.md) | Google 登录时的使用反馈 | 已结束 |
 | [2026-12-09-design-migration](2026-12-09-design-migration/README.md) | 从 user-spec 迁移到 design 范式 | 已结束 |
 | [2026-12-09-wechat-extract-timeout](2026-12-09-wechat-extract-timeout/README.md) | 读微信公众号文章时 page.extract_readable_text 第一次超时 | 已结束 |
+| [2026-12-11-d-0035-background-connection](2026-12-11-d-0035-background-connection/README.md) | D-0035 扩展后台进程自己连接 daemon | 已结束 |

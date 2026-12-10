@@ -13,7 +13,6 @@ import {
   type BrowserTabList,
   type BrowserUploadInput,
   type BrowserUploadResult,
-  type BridgeRuntimeRequest,
   type ContentActResult,
   type ContentInventory,
   type ContentOpenNewTabRequest,
@@ -23,6 +22,7 @@ import {
   type DebugInjectJsInput,
   type DebugInjectJsResult,
   type ExtensionRequest,
+  type ExtensionResponse,
   type FrameSnapshotResult,
   type PageSnapshot,
   type PopupRequest,
@@ -53,6 +53,11 @@ const NAVIGATION_START_GRACE_MS = 1000;
 const AFTER_LOAD_SETTLE_MS = 300;
 // D-0033: a tab that just became live gets a moment to paint what it held back while hidden.
 const FIRST_LIVE_PAINT_MS = 150;
+// D-0035: keep the background WebSocket alive and let chrome.alarms wake the worker to reconnect.
+const KEEPALIVE_INTERVAL_MS = 20000;
+const KEEPALIVE_ACK_TIMEOUT_MS = 3000;
+const RECONNECT_ALARM_NAME = "braiser-reconnect";
+const RECONNECT_ALARM_PERIOD_MINUTES = 0.5;
 // D-0033: every Braised tab keeps a debugger session with focus emulation, so Chrome renders it
 // (requestAnimationFrame, visibilityState "visible", focus) as if it were in front, while it stays
 // in the background. The session must stay attached: detaching ends the emulation. Chrome 118+ keeps
@@ -976,7 +981,150 @@ async function ensureContentScript(tabId: number): Promise<number[]> {
   return frameIds;
 }
 
-chrome.runtime.onMessage.addListener((message: PopupRequest | BridgeRuntimeRequest | ContentOpenNewTabRequest, sender, sendResponse) => {
+// D-0035: the background service worker owns the daemon connection. A 20 s keepalive keeps the
+// worker alive while connected; chrome.alarms wakes it again after sleep or a dropped socket.
+let bridgeSocket: WebSocket | null = null;
+let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
+let keepaliveProbeTimer: ReturnType<typeof setTimeout> | undefined;
+let lastKeepaliveAck = 0;
+
+function setConnectionState(state: PopupStatus["connectionState"]): void {
+  void chrome.storage.local.set({ connectionState: state });
+}
+
+function connectBridge(): void {
+  if (bridgeSocket?.readyState === WebSocket.CONNECTING || bridgeSocket?.readyState === WebSocket.OPEN) return;
+  setConnectionState("connecting");
+  const socket = new WebSocket(BRAISER_WS_URL);
+  bridgeSocket = socket;
+
+  socket.addEventListener("open", () => {
+    if (bridgeSocket !== socket) return;
+    lastKeepaliveAck = Date.now();
+    setConnectionState("connected");
+    startKeepalive(socket);
+  });
+
+  socket.addEventListener("close", () => {
+    if (bridgeSocket === socket) bridgeSocket = null;
+    stopKeepalive();
+    stopProbe();
+    setConnectionState("offline");
+    scheduleReconnectSoon();
+  });
+
+  socket.addEventListener("error", () => {
+    socket.close();
+  });
+
+  socket.addEventListener("message", (event) => {
+    if (bridgeSocket !== socket) return;
+    void handleBridgeMessage(socket, String(event.data));
+  });
+}
+
+function startKeepalive(socket: WebSocket): void {
+  stopKeepalive();
+  keepaliveTimer = setInterval(() => {
+    if (bridgeSocket === socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "keepalive" }));
+    }
+  }, KEEPALIVE_INTERVAL_MS);
+}
+
+function stopKeepalive(): void {
+  if (keepaliveTimer !== undefined) {
+    clearInterval(keepaliveTimer);
+    keepaliveTimer = undefined;
+  }
+}
+
+function stopProbe(): void {
+  if (keepaliveProbeTimer !== undefined) {
+    clearTimeout(keepaliveProbeTimer);
+    keepaliveProbeTimer = undefined;
+  }
+}
+
+// A sleeping computer can leave the socket OPEN but dead. The alarm probes it; if the daemon does
+// not answer the keepalive within a few seconds, close it so the normal reconnect path runs.
+function probeBridge(socket: WebSocket): void {
+  if (socket.readyState !== WebSocket.OPEN) {
+    connectBridge();
+    return;
+  }
+  const started = Date.now();
+  socket.send(JSON.stringify({ type: "keepalive" }));
+  stopProbe();
+  keepaliveProbeTimer = setTimeout(() => {
+    keepaliveProbeTimer = undefined;
+    if (bridgeSocket === socket && lastKeepaliveAck < started) socket.close();
+  }, KEEPALIVE_ACK_TIMEOUT_MS);
+}
+
+async function handleBridgeMessage(socket: WebSocket, raw: string): Promise<void> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    socket.close(1003, "Invalid extension request");
+    return;
+  }
+  if (parsed && typeof parsed === "object" && (parsed as { type?: unknown }).type === "keepalive") {
+    lastKeepaliveAck = Date.now();
+    stopProbe();
+    return;
+  }
+  const request = parsed as ExtensionRequest;
+  if (!request || typeof request.id !== "string") {
+    socket.close(1003, "Invalid extension request");
+    return;
+  }
+
+  try {
+    const result = await handleExtensionRequest(request);
+    sendBridgeResponse(socket, { id: request.id, ok: true, result });
+  } catch (error) {
+    sendBridgeResponse(socket, { id: request.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+function sendBridgeResponse(socket: WebSocket, response: ExtensionResponse): void {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(response));
+}
+
+function ensureReconnectAlarm(): void {
+  chrome.alarms.get(RECONNECT_ALARM_NAME, (alarm) => {
+    if (!alarm) chrome.alarms.create(RECONNECT_ALARM_NAME, { periodInMinutes: RECONNECT_ALARM_PERIOD_MINUTES });
+  });
+}
+
+// D-0035: retry soon while the worker is alive; the periodic alarm is the backstop after sleep.
+function scheduleReconnectSoon(): void {
+  chrome.alarms.create(RECONNECT_ALARM_NAME, {
+    when: Date.now() + 1500,
+    periodInMinutes: RECONNECT_ALARM_PERIOD_MINUTES
+  });
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== RECONNECT_ALARM_NAME) return;
+  ensureReconnectAlarm();
+  if (bridgeSocket?.readyState === WebSocket.OPEN) probeBridge(bridgeSocket);
+  else connectBridge();
+});
+chrome.runtime.onStartup.addListener(() => {
+  ensureReconnectAlarm();
+  connectBridge();
+});
+chrome.runtime.onInstalled.addListener(() => {
+  ensureReconnectAlarm();
+  connectBridge();
+});
+ensureReconnectAlarm();
+connectBridge();
+
+chrome.runtime.onMessage.addListener((message: PopupRequest | ContentOpenNewTabRequest, sender, sendResponse) => {
   void handleRuntimeRequest(message, sender)
     .then((result) => sendResponse({ ok: true, result }))
     .catch((error: unknown) => {
@@ -989,14 +1137,11 @@ chrome.runtime.onMessage.addListener((message: PopupRequest | BridgeRuntimeReque
 });
 
 async function handleRuntimeRequest(
-  message: PopupRequest | BridgeRuntimeRequest | ContentOpenNewTabRequest,
+  message: PopupRequest | ContentOpenNewTabRequest,
   sender: chrome.runtime.MessageSender
 ): Promise<PopupStatus | PopupTabInfo | ReadablePage | PageSnapshot | unknown> {
   if (message.type === "content.open_new_tab") {
     return openTabFromClick(sender.tab, message.url);
-  }
-  if (message.type === "bridge.handle_extension_request") {
-    return handleExtensionRequest(message.request);
   }
 
   return handlePopupRequest(message);

@@ -116,7 +116,7 @@ async function setup(t) {
   const dir = await mkdtemp(path.join(tmpdir(), 'braiser-e2e-'));
   const extension = path.join(dir, 'extension');
   await cp(path.resolve('extension'), extension, { recursive: true, filter: source => !source.includes(`${path.sep}src`) && !source.includes(`${path.sep}test`) });
-  for (const file of ['dist/debug.js', 'dist/background.js', 'manifest.json']) {
+  for (const file of ['dist/background.js', 'manifest.json']) {
     const target = path.join(extension, file);
     await writeFile(target, (await readFile(target, 'utf8')).replaceAll('127.0.0.1:17832', `127.0.0.1:${daemon.ports.extension}`));
   }
@@ -150,18 +150,16 @@ async function setup(t) {
   // Chrome's own component extensions have service workers too.
   const isBraiser = worker => worker.url().endsWith('/dist/background.js');
   const worker = context.serviceWorkers().find(isBraiser) ?? await context.waitForEvent('serviceworker', { predicate: isBraiser });
-  const bridgePage = await context.newPage();
-  await bridgePage.goto(`chrome-extension://${new URL(worker.url()).host}/debug.html`);
-
   const bridge = new ExtensionBridge(`ws://127.0.0.1:${daemon.ports.client}`, localToken, 60000);
   t.after(() => bridge.close());
-  // events/2026-11-30-e2e-extension-version: the extension reports its build a moment after it connects; wait for both.
-  for (let i = 0; i < 50; i++) {
+  // D-0035: the extension background connects by itself; wait for it and its build report.
+  // events/2026-11-30-e2e-extension-version: the extension reports its build a moment after it connects.
+  for (let i = 0; i < 100; i++) {
     const status = await bridge.status();
     if (status.extensionConnected && status.versions?.extension) break;
     await new Promise(r => setTimeout(r, 100));
   }
-  return { bridge, origin, otherOrigin, worker };
+  return { bridge, daemon, origin, otherOrigin, worker };
 }
 
 // D-0033: tabs stay in the background; the result carries the tabId for later reads.
@@ -453,4 +451,18 @@ test('a pending navigation is visible in list_tabs and reads wait for the new do
   const after = await bridge.request('browser.list_tabs');
   const settled = after.tabs.find(candidate => candidate.tabId === tabId);
   assert.equal(settled.pendingUrl, undefined);
+});
+
+
+test('the extension reconnects by itself after the daemon drops its socket', async t => {
+  const { bridge, daemon } = await setup(t);
+  assert.equal((await bridge.status()).extensionConnected, true);
+
+  for (const client of daemon.extensionServer.clients) client.terminate();
+  let connected = false;
+  for (let i = 0; i < 100; i++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    if ((await bridge.status()).extensionConnected) { connected = true; break; }
+  }
+  assert.equal(connected, true, 'extension did not reconnect after its socket was dropped');
 });

@@ -4,11 +4,11 @@
 
 ## 本机链路
 
-Agent → MCP stdio → 认证 WebSocket 127.0.0.1:17833 → daemon → 扩展 Bridge 连接 127.0.0.1:17832 → background → content script。
+Agent → MCP stdio → 认证 WebSocket 127.0.0.1:17833 → daemon → 扩展后台进程连接 127.0.0.1:17832 → content script。
 
-MCP 自动读取 local-token。本机 daemon 不存在时按需启动；认证错误、协议不兼容或其他连接错误直接报告，不替换既有服务。扩展 Bridge 仍需保持打开。
+MCP 自动读取 local-token。本机 daemon 不存在时按需启动；认证错误、协议不兼容或其他连接错误直接报告，不替换既有服务。扩展后台进程会自动连接；重新加载扩展或重启 Chrome 后会自己连上。
 
-扩展端口 17832 只接受 Origin 为 `chrome-extension://<扩展 ID>` 的连接，网页和其他来源返回 403，不会顶替已连接的 Bridge，见 [D-0011]。
+扩展端口 17832 只接受 Origin 为 `chrome-extension://<扩展 ID>` 的连接，网页和其他来源返回 403，不会顶替已连接的扩展连接，见 [D-0011]。
 
 ## 远程链路
 

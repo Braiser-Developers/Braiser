@@ -107,11 +107,21 @@ export class BraiserDaemon {
     socket.on("error", () => socket.terminate());
     socket.on("message", data => {
       if (this.extension !== socket) return;
-      let response: ExtensionResponse;
+      let message: unknown;
       try {
-        response = JSON.parse(data.toString()) as ExtensionResponse;
-        if (!response || typeof response.id !== "string" || typeof response.ok !== "boolean") throw new Error();
+        message = JSON.parse(data.toString());
       } catch {
+        socket.close(1003, "Invalid extension response");
+        return;
+      }
+      // D-0035: the background extension sends this every 20 s; it keeps the worker alive.
+      // Echo it so the extension can tell a live socket from one that died during sleep.
+      if (message && typeof message === "object" && (message as { type?: unknown }).type === "keepalive") {
+        socket.send(JSON.stringify({ type: "keepalive" }));
+        return;
+      }
+      const response = message as ExtensionResponse;
+      if (!response || typeof response.id !== "string" || typeof response.ok !== "boolean") {
         socket.close(1003, "Invalid extension response");
         return;
       }
@@ -192,7 +202,7 @@ export class BraiserDaemon {
       fail("Invalid request timeout"); return;
     }
     if (!this.extension || this.extension.readyState !== WebSocket.OPEN) {
-      fail("Chrome extension is not connected to the browser host daemon; open the extension Bridge page"); return;
+      fail("Chrome extension is not connected to the browser host daemon; reload the extension in chrome://extensions"); return;
     }
     const id = randomUUID();
     const extensionRequest: ExtensionRequest = { id, type: request.request.type, payload: request.request.payload };

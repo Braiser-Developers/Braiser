@@ -32,8 +32,7 @@ const fileName = `${dateStamp()}-${slugify(pageName)}.md`;
 - `websocket.ts`：MCP server 到 daemon 的 WebSocket client。
 - `cleaner.ts`：文本清洗和格式化。
 - `storage.ts`：本地保存。
-- `background.ts`：扩展侧浏览器 API 执行层。
-- `debug.ts`：扩展侧 debug bridge，负责持有和 daemon 的 WebSocket 长连接。
+- `background.ts`：扩展侧浏览器 API 执行层，并持有到 daemon 的 WebSocket 长连接（20 秒 keepalive、`chrome.alarms` 重连，D-0035）。
 - `content.ts`：页面内信息抽取和受控动作执行；页面识别交给 `vendor/playwright`，输出格式在 `observe/render.ts`。
 - `vendor/playwright/` 只通过 `npm run vendor:playwright` 更新，不手工修改；需要不同行为时在 `observe/` 里处理。
 

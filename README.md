@@ -23,7 +23,7 @@ braiser-mcp
         -> WebSocket ws://127.0.0.1:17833
 braiser-daemon
         -> WebSocket ws://127.0.0.1:17832
-Chrome 扩展 debug bridge
+Chrome 扩展（后台进程）
         -> Braised tab group 中的页面（按 tabId）
 ```
 
@@ -33,7 +33,7 @@ Chrome 扩展 debug bridge
 - TypeScript 编写的本地 MCP server。
 - 本地 `braiser-daemon` 作为单例浏览器桥接进程。
 - MCP server 与 daemon 通过 `ws://127.0.0.1:17833` 通信。
-- Chrome 扩展 debug bridge 与 daemon 通过 `ws://127.0.0.1:17832` 通信。
+- Chrome 扩展后台进程与 daemon 通过 `ws://127.0.0.1:17832` 通信。
 - 读取和管理 `Braised` tab group 中的页面；组里的页面在后台也照常渲染（挂着调试器、开着焦点模拟），可以同时操作几个。
 - 抽取目标页面并以 Markdown 形式返回正文。
 - 基于 Playwright 的无障碍树生成页面大纲：文字、结构、表单当前值和状态，包括 shadow DOM 与 iframe，可操作元素带 `E12` 这样的编号。
@@ -113,7 +113,7 @@ TypeScript 源码位于 `extension/src/` 和 `mcp/src/`。构建产物输出到 
 4. 点击“加载已解压的扩展程序”。
 5. 选择 `extension/` 目录。
 
-扩展 popup 会显示你正在看的页面、它在不在 Braised 组里，以及 debug bridge 是否已经连接到本地 daemon；下载按钮只对 Braised 组里的页面可用。
+扩展 popup 会显示你正在看的页面、它在不在 Braised 组里，以及扩展是否已经连接到本地 daemon；下载按钮只对 Braised 组里的页面可用。
 
 ## 运行方式
 
@@ -139,13 +139,13 @@ npm run mcp
 端口约定：
 
 ```text
-ws://127.0.0.1:17832  Chrome 扩展 debug bridge -> braiser-daemon
+ws://127.0.0.1:17832  Chrome 扩展后台进程 -> braiser-daemon
 ws://127.0.0.1:17833  braiser-mcp -> braiser-daemon
 ```
 
-17833 要求 token；17832 只接受来自 Chrome 扩展页面的连接，网页无法冒充扩展。
+17833 要求 token；17832 只接受来自 Chrome 扩展来源的连接，网页无法冒充扩展。
 
-打开扩展 popup，点击“打开 Bridge”。Bridge 页面会连接 daemon，并在页面保持打开时维持 WebSocket 常驻。这样可以避免 MV3 background service worker 休眠导致连接断开。
+扩展后台进程会自动连接 daemon；重新加载扩展或重启 Chrome 后会自己连上，不需要再打开任何页面。连接靠 20 秒一次的心跳维持，断了用 `chrome.alarms` 自动重连，睡眠醒来后也会自己连回来（D-0035）。
 
 常用 CLI 辅助命令：
 

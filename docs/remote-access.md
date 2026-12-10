@@ -33,7 +33,7 @@ npm run remote -- disable                               # 关闭
 - 开关状态记在文件里，daemon 重启后照旧。daemon 在本机 Codex/OpenCode 会话或 `remote enable` 需要时启动；重启电脑后，在这之前隧道不会恢复。
 - `disable` 写入关闭状态并让 daemon 立即断开隧道；daemon 没在运行时只改设置。
 - 本机 `braiser.status` 会附带 `tunnel` 字段（state 为 disabled、connecting、connected 或 retrying，以及目标、端口和上次错误）。远程凭据看不到这个字段，也不能开关隧道。
-- 扩展未连接时，从 Chrome 扩展 popup 打开 Bridge 页面。
+- 扩展未连接时，重新加载扩展或重启 Chrome；扩展后台进程会自己重连。
 
 升级到这个版本后，需要重启一次旧 daemon，新的 daemon 才会管理隧道；`enable` 遇到不支持隧道的旧 daemon 会提示重启。
 
@@ -94,7 +94,7 @@ SSH 默认只申请服务器回环地址，服务端应保持 `GatewayPorts no` 
 | tunnel state=retrying | 隧道断开或连不上，daemon 会自动重连；`npm run remote -- status` 显示上次错误 |
 | remote forwarding failed | 远程端口被占用、转发被禁或确认超时；daemon 会继续重试 |
 | daemonConnected=false | 隧道/本机 daemon 不可用，或凭据不对；查看 status 的 error |
-| extensionConnected=false | 打开本机扩展 Bridge 页面并检查扩展端口；扩展端口只接受 `chrome-extension://` 来源，其他来源得到 403（见 [D-0011]） |
+| extensionConnected=false | 检查扩展是否已加载、扩展端口是否正确；扩展后台进程会自动重连，重新加载扩展可立即重试。扩展端口只接受 `chrome-extension://` 来源，其他来源得到 403（见 [D-0011]） |
 | operation outcome is unknown | 动作可能已执行；重新 observe 后再决定，不直接重试提交 |
 
 ## 验证边界

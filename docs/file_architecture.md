@@ -40,13 +40,12 @@
 
 ## Chrome 扩展
 
-Bridge 页面保持 WebSocket，避免 MV3 service worker 休眠中断长连接。页面观察与操作见 [observe_act.md](observe_act.md)。
+扩展后台进程持有到 daemon 的 WebSocket：20 秒 keepalive，`chrome.alarms` 负责睡眠醒来或断线后的重连（D-0035）。页面观察与操作见 [observe_act.md](observe_act.md)。
 
 | 文件 | 职责 |
 |---|---|
 | [manifest.json](../extension/manifest.json) | MV3 权限和入口 |
-| [debug.ts](../extension/src/debug.ts) | 连接本机 17832，转发 runtime message，显示状态日志 |
-| [background.ts](../extension/src/background.ts) | Braised 标签组的标签管理（打开页面时等加载完），让组里的标签页一直挂着调试器、开着焦点模拟并静音（D-0033）、浏览器下载/上传、CDP 与脚本执行；按 frame 注入 content script、拼接各 frame 快照、执行动作并比较前后清单；在后台创建点击打开的新标签页 |
+| [background.ts](../extension/src/background.ts) | 连接本机 daemon（WebSocket、20 秒 keepalive、chrome.alarms 重连，D-0035）；Braised 标签组的标签管理（打开页面时等加载完），让组里的标签页一直挂着调试器、开着焦点模拟并静音（D-0033）、浏览器下载/上传、CDP 与脚本执行；按 frame 注入 content script、拼接各 frame 快照、执行动作并比较前后清单；在后台创建点击打开的新标签页 |
 | [content.ts](../extension/src/content.ts) | content script 入口：处理 observe、清单、动作和正文读取消息，维护本 frame 的快照 registry；点击时接管要打开的新标签页（D-0026） |
 | [new-tab.ts](../extension/src/new-tab.ts) | 在页面主环境里替换 `window.open` 的脚本，以及 content script 和 background 共用的事件名、时长（D-0026） |
 | [observe/snapshot.ts](../extension/src/observe/snapshot.ts) | 调用 Playwright 生成无障碍树，分配编号，列出隐藏的文件输入框；为渲染读取元素的 id、class 和排版位置 |
@@ -54,7 +53,7 @@ Bridge 页面保持 WebSocket，避免 MV3 service worker 休眠中断长连接�
 | [observe/frames.ts](../extension/src/observe/frames.ts) | 通过 postMessage 把 `<iframe>` 元素对应到 frame id |
 | [observe/secrets.ts](../extension/src/observe/secrets.ts) | 判断哪些输入框是密码框，把它们的值在无障碍树里换成 `[MASKED]`（D-0032） |
 | [vendor/playwright/injected/ariaSnapshot.ts](../extension/src/vendor/playwright/injected/ariaSnapshot.ts) 等 | 复制的 Playwright 识别代码（v1.65.0，Apache-2.0，见同目录 [LICENSE](../extension/src/vendor/playwright/LICENSE)），不直接修改 |
-| [popup.ts](../extension/src/popup.ts) | 状态 UI、打开 Bridge、手工导出 |
+| [popup.ts](../extension/src/popup.ts) | 状态 UI、手工导出 |
 | [protocol.ts](../extension/src/protocol.ts) | 扩展内部消息类型；网络客户端认证不涉及扩展协议 |
 
 ## 辅助脚本与构建

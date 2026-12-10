@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCES = {
   mcp: ["mcp/src", "mcp/package.json"],
-  extension: ["extension/src", "extension/manifest.json", "extension/popup.html", "extension/popup.css", "extension/debug.html", "extension/debug.css"]
+  extension: ["extension/src", "extension/manifest.json", "extension/popup.html", "extension/popup.css"]
 };
 const OUTPUT = { mcp: "mcp/dist/build-info.json", extension: "extension/dist/build-info.json" };
 
