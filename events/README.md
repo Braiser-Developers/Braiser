@@ -40,3 +40,4 @@
 | [2026-12-03-background-tab-not-rendering](2026-12-03-background-tab-not-rendering/README.md) | 后台标签页的正文不渲染，读出来只有导航 | 已结束 |
 | [2026-12-05-google-login-usage-feedback](2026-12-05-google-login-usage-feedback/README.md) | Google 登录时的使用反馈 | 已结束 |
 | [2026-12-09-design-migration](2026-12-09-design-migration/README.md) | 从 user-spec 迁移到 design 范式 | 已结束 |
+| [2026-12-09-wechat-extract-timeout](2026-12-09-wechat-extract-timeout/README.md) | 读微信公众号文章时 page.extract_readable_text 第一次超时 | 已结束 |
