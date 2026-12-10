@@ -160,7 +160,7 @@ npm run cli -- observe [tabId]   # dom、markdown 等同理；不写 tabId 时�
 当前暴露的工具：
 
 - `braiser.status`：检查 MCP、daemon 和扩展连接状态。
-- `browser.list_tabs`：列出 `Braised` tab group 中的页面：tabId、标题、URL、是否在 Chrome 前台（`active`）、是否还在加载、是否活着（`live`）；你在提示条上点了"取消"时带 `livePaused: true`。
+- `browser.list_tabs`：列出 `Braised` tab group 中的页面：tabId、标题、URL、是否在 Chrome 前台（`active`）、是否还在加载、有新的导航等待提交时的目标网址（`pendingUrl`）、是否活着（`live`）；你在提示条上点了"取消"时带 `livePaused: true`。
 - `browser.create_tab`：在 `Braised` tab group 中创建新 tab，返回它的 tabId。默认在后台打开，不切换你眼前的页面；只有需要你看或亲手操作（登录、验证）时，Agent 才传 `active: true`。
 - `browser.open_tab`：在指定 tab 中打开 URL；不带 tabId 时新开一个 tab。
 - `browser.close_tab`：关闭指定 tab，返回剩下的页面。工具说明提示 Agent：任务做完就关掉自己开的页面，除非你还要看、还要接着操作，或者后面的步骤要用（[D-0034]）。

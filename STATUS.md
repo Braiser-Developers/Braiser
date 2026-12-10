@@ -24,8 +24,6 @@ Braiser 现在走到哪了：正在进行的事，和要做的事，要做的按
 
 ## 现在就能做
 
-- 排查 Google 登录后 `list_tabs` / `observe` 几十秒仍是旧页面：主 agent 判断要排查；查清后能直接修的自己修，用 `reply` 告诉主 agent 结果，要改产品行为的挂「等作者判断」。详情：[事件](events/2026-12-05-google-login-usage-feedback/README.md)。
-
 ## 等作者判断
 
 - D-0035（去掉 Bridge 页）：前置已满足，Braiser 已经交给本项目维护者；什么时候开始，等作者说。详情：[D-0035]、[spec 总览「已知问题」](design/spec/overview.md)。

@@ -108,7 +108,7 @@ async function observeFrame(input: ContentObserveInput): Promise<FrameSnapshotRe
   const snapshot = await buildFrameSnapshot(input.idPrefix);
   state.snapshotId = input.snapshotId;
   state.registry = snapshot.registry;
-  return { text: snapshot.text, elementCount: snapshot.elementCount };
+  return { text: snapshot.text, elementCount: snapshot.elementCount, title: document.title, url: location.href };
 }
 
 function inventory(input: { snapshotId?: string } | undefined): ContentInventory {

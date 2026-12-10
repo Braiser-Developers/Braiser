@@ -43,7 +43,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.list_tabs",
-    description: "List tabs in the Braised tab group. Reads and debug tools take one of these tabIds; act and upload work on the tab their snapshot came from, so several tabs can be used side by side. active: the tab is the one Chrome shows in its window. loading: still loading its document. live: Braiser keeps the tab rendering as if it were in front (requestAnimationFrame runs, the page counts as visible and focused) while it stays in the background; Chrome then shows a bar saying Braiser is debugging the browser. livePaused: true means the author dismissed that bar, so tabs are no longer live until the extension reloads, and pages that wait for visibility may not render.",
+    description: "List tabs in the Braised tab group. Reads and debug tools take one of these tabIds; act and upload work on the tab their snapshot came from, so several tabs can be used side by side. active: the tab is the one Chrome shows in its window. pendingUrl: where the tab is navigating to before the new document commits; when present, the page shown is still the previous one and loading is true. loading: still loading its document. live: Braiser keeps the tab rendering as if it were in front (requestAnimationFrame runs, the page counts as visible and focused) while it stays in the background; Chrome then shows a bar saying Braiser is debugging the browser. livePaused: true means the author dismissed that bar, so tabs are no longer live until the extension reloads, and pages that wait for visibility may not render.",
     inputSchema: {
       type: "object",
       properties: {},

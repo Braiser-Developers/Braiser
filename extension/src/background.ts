@@ -231,7 +231,7 @@ async function settleAfterLoad(tabId: number, start: number): Promise<void> {
   if (Date.now() >= deadline) return;
   await delay(AFTER_LOAD_SETTLE_MS);
   let tab = await chrome.tabs.get(tabId).catch(() => undefined);
-  while (tab?.status === "loading" && Date.now() < deadline) {
+  while (tab && (tab.status === "loading" || tab.pendingUrl) && Date.now() < deadline) {
     await delay(150);
     tab = await chrome.tabs.get(tabId).catch(() => undefined);
   }
@@ -257,7 +257,7 @@ function watchNavigation(tabId: number, alreadyLoading = false): { finish(): Pro
         while (!completed && Date.now() - start < NAVIGATION_TIMEOUT_MS) {
           const tab = await chrome.tabs.get(tabId).catch(() => undefined);
           if (!tab) return;
-          if (tab.status === "loading") sawLoading = true;
+          if (tab.status === "loading" || tab.pendingUrl) sawLoading = true;
           else if (sawLoading || Date.now() - start >= NAVIGATION_START_GRACE_MS) return;
           await delay(100);
         }
@@ -271,11 +271,11 @@ function watchNavigation(tabId: number, alreadyLoading = false): { finish(): Pro
 // D-0022: reading a tab that is still loading would return the previous document.
 async function getSettledTab(input: TabTarget | undefined, toolName: string): Promise<ActiveChromeTab> {
   const tab = await getBraisedTabById(requireTabId(input, toolName));
-  if (tab.status !== "loading") return tab;
+  if (tab.status !== "loading" && !tab.pendingUrl) return tab;
 
   const deadline = Date.now() + NAVIGATION_TIMEOUT_MS;
   let current: chrome.tabs.Tab | undefined = tab;
-  while (current?.status === "loading" && Date.now() < deadline) {
+  while (current && (current.status === "loading" || current.pendingUrl) && Date.now() < deadline) {
     await delay(150);
     current = await chrome.tabs.get(tab.id).catch(() => undefined);
   }
@@ -343,7 +343,8 @@ function tabToInfo(tab: ActiveChromeTab): BrowserTabInfo {
     windowId: tab.windowId,
     index: tab.index,
     active: tab.active,
-    loading: tab.status === "loading",
+    pendingUrl: tab.pendingUrl,
+    loading: tab.status === "loading" || Boolean(tab.pendingUrl),
     live: liveTabs.has(tab.id)
   };
 }
@@ -504,7 +505,7 @@ async function observePage(input: TabTarget): Promise<PageSnapshot> {
 
   await chrome.storage.session.set({ [`${SNAPSHOT_KEY_PREFIX}${tab.id}`]: { snapshotId, tabId: tab.id, frames } satisfies StoredSnapshot });
 
-  const header = `- page ${JSON.stringify(tab.title ?? "")} → ${tab.url ?? ""}`;
+  const header = `- page ${JSON.stringify(main.title ?? tab.title ?? "")} → ${main.url ?? tab.url ?? ""}`;
   text = text ? `${header}\n${text}` : header;
   const truncated = text.length > MAX_SNAPSHOT_LENGTH;
   if (truncated) text = `${text.slice(0, MAX_SNAPSHOT_LENGTH)}\n- text: (snapshot truncated)`;
@@ -642,7 +643,7 @@ async function waitForPageToSettle(tabId: number): Promise<void> {
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {
     const tab = await chrome.tabs.get(tabId).catch(() => undefined);
-    if (!tab || tab.status !== "loading") break;
+    if (!tab || (tab.status !== "loading" && !tab.pendingUrl)) break;
     await delay(200);
   }
   await delay(100);

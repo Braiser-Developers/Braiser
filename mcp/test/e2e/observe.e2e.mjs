@@ -82,7 +82,10 @@ const pages = {
     <button onclick="this.textContent='Frames clicked'">Frames button</button>
     <script>requestAnimationFrame(() => {
       document.getElementById('out').textContent = 'PAINTED-42 ' + document.visibilityState + ' focus=' + document.hasFocus();
-    });</script></body></html>`
+    });</script></body></html>`,
+  // Starts a navigation after create_tab has returned, so reads land while it is still pending.
+  '/delayed-nav.html': `<!doctype html><html><head><title>Delayed navigation</title></head><body><p>OLD-42</p>
+    <script>setTimeout(() => { location.href = '/slow.html'; }, 500);</script></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -430,4 +433,24 @@ test('every Braised tab is live: it renders in the background, and tabs are used
   await bridge.request('browser.show_tab', { tabId: frames.tabId });
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.deepEqual(await tabInfo(frames.tabId), { active: true, muted: false, visibility: 'visible' });
+});
+
+test('a pending navigation is visible in list_tabs and reads wait for the new document', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/delayed-nav.html` });
+  // The page starts a slow navigation shortly after create_tab returns; read while it is pending.
+  await new Promise(resolve => setTimeout(resolve, 650));
+  const listed = await bridge.request('browser.list_tabs');
+  const tab = listed.tabs.find(candidate => candidate.tabId === tabId);
+  assert.ok(tab, JSON.stringify(listed));
+  assert.equal(tab.loading, true, JSON.stringify(tab));
+  assert.equal(tab.pendingUrl, `${origin}/slow.html`);
+
+  const snapshot = await bridge.request('browser.observe', { tabId });
+  assert.match(snapshot.text, /Loaded late SLOW-42/);
+  assert.match(snapshot.text, /- page "Slow page"/);
+
+  const after = await bridge.request('browser.list_tabs');
+  const settled = after.tabs.find(candidate => candidate.tabId === tabId);
+  assert.equal(settled.pendingUrl, undefined);
 });

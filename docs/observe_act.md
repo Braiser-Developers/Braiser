@@ -81,7 +81,7 @@
 
 ## 打开页面
 
-`browser.create_tab` 和 `browser.open_tab` 带网址时，等页面加载完（D-0022），再等 0.3 秒、期间开始跳转就跟着等完（D-0030），然后返回最终的标题和网址；总共最多等 15 秒。默认在后台打开（[D-0020]）。没有 Braised 标签页时，不指定 `tabId` 的 `open_tab` 按 `create_tab` 新建一个（[D-0025]）。读页面（observe、正文读取）时页面正在加载，会先等加载完。
+`browser.create_tab` 和 `browser.open_tab` 带网址时，等页面加载完（D-0022），再等 0.3 秒、期间开始跳转就跟着等完（D-0030），然后返回最终的标题和网址；总共最多等 15 秒。默认在后台打开（[D-0020]）。没有 Braised 标签页时，不指定 `tabId` 的 `open_tab` 按 `create_tab` 新建一个（[D-0025]）。读页面（observe、正文读取）时页面正在加载或还有未提交的导航（`pendingUrl`），会先等它提交完，最多 15 秒。
 
 ## browser.upload
 

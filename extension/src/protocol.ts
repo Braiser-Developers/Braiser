@@ -32,6 +32,8 @@ export interface BrowserTabInfo {
   tabId: number;
   title: string;
   url: string;
+  /** Where the tab is navigating to before the new document commits; absent when it is not navigating. */
+  pendingUrl?: string;
   windowId: number;
   index: number;
   /** Whether Chrome shows this tab in its window (the author's view). */
@@ -140,6 +142,8 @@ export interface ContentObserveInput {
 export interface FrameSnapshotResult {
   text: string;
   elementCount: number;
+  title: string;
+  url: string;
 }
 
 export interface ContentInventory {
