@@ -42,3 +42,4 @@
 | [2026-12-09-design-migration](2026-12-09-design-migration/README.md) | 从 user-spec 迁移到 design 范式 | 已结束 |
 | [2026-12-09-wechat-extract-timeout](2026-12-09-wechat-extract-timeout/README.md) | 读微信公众号文章时 page.extract_readable_text 第一次超时 | 已结束 |
 | [2026-12-11-d-0035-background-connection](2026-12-11-d-0035-background-connection/README.md) | D-0035 扩展后台进程自己连接 daemon | 已结束 |
+| [2026-12-13-colab-menu-feedback](2026-12-13-colab-menu-feedback/README.md) | Colab 页上 act 点不开 goog-menu 菜单项、debug_inject_js 返回 null | 已结束 |

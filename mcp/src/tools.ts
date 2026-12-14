@@ -243,7 +243,7 @@ export const tools: Tool[] = [
   },
   {
     name: "debug.inject_js",
-    description: "For debug purpose only: directly inject JavaScript into a Braised page and return a JSON-serializable result.",
+    description: "For debug purpose only: directly inject JavaScript into a Braised page and return a JSON-serializable result. Returns an error when the page blocks script injection.",
     inputSchema: {
       type: "object",
       properties: {

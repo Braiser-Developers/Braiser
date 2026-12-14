@@ -85,7 +85,17 @@ const pages = {
     });</script></body></html>`,
   // Starts a navigation after create_tab has returned, so reads land while it is still pending.
   '/delayed-nav.html': `<!doctype html><html><head><title>Delayed navigation</title></head><body><p>OLD-42</p>
-    <script>setTimeout(() => { location.href = '/slow.html'; }, 500);</script></body></html>`
+    <script>setTimeout(() => { location.href = '/slow.html'; }, 500);</script></body></html>`,
+  // events/2026-12-14-colab-menu-click: Closure menus act on mousedown/mouseup, not click alone.
+  '/menu.html': `<!doctype html><html><head><title>Menu</title></head><body>
+    <div id="item" role="menuitem" tabindex="0" style="cursor:pointer;padding:8px">Change runtime type</div>
+    <div id="out">before</div>
+    <script>document.getElementById('item').addEventListener('mousedown', () => {
+      document.getElementById('out').textContent = 'MENU-42';
+    });</script></body></html>`,
+  '/csp.html': `<!doctype html><html><head>
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; require-trusted-types-for 'script'">
+    <title>CSP page</title></head><body><p>CSP-42</p></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -465,4 +475,25 @@ test('the extension reconnects by itself after the daemon drops its socket', asy
     if ((await bridge.status()).extensionConnected) { connected = true; break; }
   }
   assert.equal(connected, true, 'extension did not reconnect after its socket was dropped');
+});
+
+
+test('a click sends mousedown and mouseup first, so Closure-style menus respond', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/menu.html` });
+  const snapshot = await bridge.request('browser.observe', { tabId });
+  const elementId = idOf(snapshot.text, /menuitem "Change runtime type" \[(E\d+)\]/);
+  const result = await bridge.request('browser.act', { snapshotId: snapshot.snapshotId, elementId, action: 'click' });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const after = await bridge.request('browser.observe', { tabId });
+  assert.match(after.text, /MENU-42/);
+});
+
+
+test('debug.inject_js reports an error when the page blocks MAIN-world script evaluation', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/csp.html` });
+  const result = await bridge.request('debug.inject_js', { tabId, script: 'return document.title;' });
+  assert.equal(result.ok, false, JSON.stringify(result));
+  assert.match(result.error, /Content Security Policy|unsafe-eval|could not run|failed/);
 });

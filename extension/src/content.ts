@@ -236,6 +236,14 @@ function clickElement(element: HTMLElement): void {
   };
   window.addEventListener("click", onClick);
   try {
+    // events/2026-12-14-colab-menu-click: Closure menus act on mousedown/mouseup; element.click()
+    // alone only dispatches click, so send the two events a real click would send first.
+    const view = element.ownerDocument.defaultView;
+    if (view) {
+      const init: MouseEventInit = { bubbles: true, cancelable: true, composed: true, view, button: 0 };
+      element.dispatchEvent(new view.MouseEvent("mousedown", init));
+      element.dispatchEvent(new view.MouseEvent("mouseup", init));
+    }
     element.click();
   } finally {
     window.removeEventListener("click", onClick);

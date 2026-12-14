@@ -60,7 +60,7 @@
 
 | 动作 | 实现 |
 |---|---|
-| `click` | `HTMLElement.click()`；新标签页见下 |
+| `click` | 先派发 `mousedown`、`mouseup`，再调用 `HTMLElement.click()`；新标签页见下 |
 | `input-text` | input/textarea 设置 `value`，contenteditable 设置 `textContent`；`clearFirst` 默认 true；随后派发 `input` 和 `change` |
 | `select-option` | 按选项的值或显示文字选择，派发 `input` 和 `change` |
 | `toggle` | checkbox/radio 设置 `checked`（不传则取反）并派发事件；其他元素同 `click` |
@@ -93,7 +93,7 @@
 
 ## 当前局限
 
-- 动作是合成事件（`isTrusted=false`），也没有用户激活：部分网站不响应，需要用户激活的功能（复制到剪贴板、全屏、播放声音）用不了；点击打开的页面拿到的 `window.open` 返回值是 `null`，靠 `window.opener` 回传结果的弹窗（如第三方登录小窗）不能用（D-0026）。富文本编辑器通常不认直接改写的 `textContent`（推断，未实测）。
+- 动作是合成事件（`isTrusted=false`），也没有用户激活；点击会补发 `mousedown`/`mouseup`，所以依赖这两个事件的菜单能响应：部分网站不响应，需要用户激活的功能（复制到剪贴板、全屏、播放声音）用不了；点击打开的页面拿到的 `window.open` 返回值是 `null`，靠 `window.opener` 回传结果的弹窗（如第三方登录小窗）不能用（D-0026）。富文本编辑器通常不认直接改写的 `textContent`（推断，未实测）。
 - 没有交互角色、也没设指针光标的 JS 可点击元素拿不到编号。
 - 浏览器原生对话框（alert、confirm）会阻塞页面，动作结果无法报告。
 - 跨源 iframe 里的文件输入框无法上传。

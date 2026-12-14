@@ -760,18 +760,35 @@ async function injectDebugJs(input: DebugInjectJsInput): Promise<DebugInjectJsRe
     target: { tabId: tab.id },
     world: "MAIN",
     func: async (script: string) => {
-      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as {
-        new (source: string): () => Promise<unknown>;
-      };
-      const value = await new AsyncFunction(script)();
-      return JSON.parse(JSON.stringify(value ?? null)) as unknown;
+      try {
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as {
+          new (source: string): () => Promise<unknown>;
+        };
+        const value = await new AsyncFunction(script)();
+        return { ok: true as const, value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
+      } catch (error) {
+        return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
+      }
     },
     args: [input.script]
   });
 
+  const outcome = injection?.result as { ok?: boolean; value?: unknown; error?: string } | undefined;
+  if (!outcome) {
+    return {
+      ok: false,
+      error: "debug.inject_js could not run in this page; the page may block script injection. Use debug.cdp_command with Runtime.evaluate."
+    };
+  }
+  if (outcome.ok !== true) {
+    return {
+      ok: false,
+      error: outcome.error ?? "debug.inject_js failed in this page; the page may block script injection. Use debug.cdp_command with Runtime.evaluate."
+    };
+  }
   return {
     ok: true,
-    result: injection?.result
+    result: outcome.value
   };
 }
 

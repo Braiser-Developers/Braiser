@@ -169,7 +169,7 @@ npm run cli -- observe [tabId]   # dom、markdown 等同理；不写 tabId 时�
 - `browser.observe`：返回 tabId 指定页面的缩进大纲（角色、名称、全部文字、表单当前值和状态），可操作元素带编号，iframe 内编号带 `F1` 前缀。格式见 [页面观察与操作](docs/observe_act.md)。
 - `browser.act`：根据 `snapshotId` 和 `elementId` 执行受控页面动作；快照记着是哪个页面，每个页面各留一份最新快照。
 - `browser.upload`：把本地绝对路径指向的普通文件设置到 observe 快照中的 `<input type="file">`；文件选入后立即返回，不等待网页完成上传或处理。
-- `debug.inject_js`：仅用于调试，向目标页面 MAIN world 注入 JavaScript，并返回 JSON 可序列化结果。
+- `debug.inject_js`：仅用于调试，向目标页面 MAIN world 注入 JavaScript，并返回 JSON 可序列化结果；页面阻止注入时返回错误。
 - `debug.cdp_command`：仅用于调试，向目标 tab 发送 Chrome DevTools Protocol 命令，并返回 JSON 可序列化结果。
 - `page.extract_readable_text`：抽取目标页面运行时 DOM，并复用 Markdown pipeline，在返回对象的 `text` 字段中提供 Markdown。
 - `page.save_page`：抽取目标页面并保存为 Markdown。

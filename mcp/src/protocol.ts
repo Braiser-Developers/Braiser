@@ -227,6 +227,7 @@ export interface DebugInjectJsInput extends TabTarget {
 export interface DebugInjectJsResult {
   ok: boolean;
   result?: unknown;
+  error?: string;
 }
 
 export interface DebugCdpCommandInput extends TabTarget {
