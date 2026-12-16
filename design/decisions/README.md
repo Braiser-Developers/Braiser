@@ -119,4 +119,5 @@ D-0001 到 D-0035 里保留下来的决策是从旧模板迁移过来的。
 | [D-0032](D-0032-mask-password-boxes.md) | 快照和 Markdown 里不出现密码框的内容 | implemented | 正常选定 |
 | [D-0033](D-0033-live-tabs-without-focus.md) | Braised 组里每个标签页都一直活着，去掉 Agent 焦点 | implemented | 正常选定 |
 | [D-0034](D-0034-close-tabs-when-done.md) | 工具说明提示 Agent 任务做完就关掉自己开的标签页 | implemented | 随便选的 |
-| [D-0035](D-0035-connect-from-background.md) | 去掉 Bridge 页，扩展的后台进程自己连 daemon | planned | 正常选定 |
+| [D-0035](D-0035-connect-from-background.md) | 去掉 Bridge 页，扩展的后台进程自己连 daemon | implemented | 正常选定 |
+| [D-0037](D-0037-activate-page.md) | 页面激活用独立 browser.activate_page，真实按 F13 并等临时激活过期 | implemented | 正常选定 |

@@ -3,6 +3,7 @@ import {
   type BrowserActChanges,
   type BrowserActInput,
   type BrowserActResult,
+  type BrowserActivatePageResult,
   type BrowserCloseTabInput,
   type BrowserCreateTabInput,
   type BrowserDownloadInput,
@@ -120,6 +121,8 @@ async function handleExtensionRequest(request: ExtensionRequest): Promise<unknow
       return observePage(request.payload as TabTarget);
     case "browser.act":
       return actOnPage(request.payload as BrowserActInput);
+    case "browser.activate_page":
+      return activatePage(request.payload as TabTarget);
     case "debug.inject_js":
       return injectDebugJs(request.payload as DebugInjectJsInput);
     case "debug.cdp_command":
@@ -605,6 +608,44 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
     if (diff.removedCount) { changes.removed = diff.removed; changes.removedCount = diff.removedCount; }
   }
   return { ok: true, snapshotValid: after.hasSnapshot, changes };
+}
+
+// D-0037: Chrome exposes an autofilled password only after a trusted user input. F13 has no default
+// action, so a real key press grants activation without touching the page; wait for that transient
+// activation to expire so the following synthetic click still cannot open popups or new windows.
+async function activatePage(input: TabTarget): Promise<BrowserActivatePageResult> {
+  const tab = await getBraisedTabById(requireTabId(input, "browser.activate_page"));
+  const start = Date.now();
+  await withDebuggerSession(tab.id, async (target) => {
+    const key = { key: "F13", code: "F13", windowsVirtualKeyCode: 124, nativeVirtualKeyCode: 124 };
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", { type: "keyUp", ...key });
+
+    let sawActive = false;
+    let unsupported = false;
+    const deadline = start + 10000;
+    while (Date.now() < deadline) {
+      const result = await chrome.debugger.sendCommand(target, "Runtime.evaluate", {
+        expression: "navigator.userActivation ? navigator.userActivation.isActive : null",
+        returnByValue: true
+      }) as CdpEvaluateResult;
+      const active = result.result?.value;
+      if (active === null || active === undefined) { unsupported = true; break; }
+      if (active === true) sawActive = true;
+      if (active === false && sawActive) break;
+      if (active === false && !sawActive && Date.now() - start > 1500) {
+        throw new Error("The page did not report user activation after the key press.");
+      }
+      await delay(100);
+    }
+    if (unsupported) {
+      const remaining = 5300 - (Date.now() - start);
+      if (remaining > 0) await delay(remaining);
+    } else if (!sawActive) {
+      throw new Error("The page did not report user activation after the key press.");
+    }
+  });
+  return { ok: true, waitedMs: Date.now() - start };
 }
 
 // D-0026: in the background, next to the source tab and in its group, so Chrome neither brings it

@@ -7,6 +7,7 @@ import type { ExtensionBridge } from "./websocket.js";
 import type {
   BrowserActInput,
   BrowserActResult,
+  BrowserActivatePageResult,
   BrowserCloseTabInput,
   BrowserCreateTabInput,
   BrowserDownloadInput,
@@ -215,6 +216,21 @@ export const tools: Tool[] = [
     }
   },
   {
+    name: "browser.activate_page",
+    description: "Give a Braised tab real user activation without touching the page's controls: sends a trusted F13 key press (F13 has no default action), then waits until Chrome's transient user activation expires (about 5 s) before returning. Use it once on a page that needs autofilled passwords or other user-activation-gated values, for example before a normal browser.act click submits a form with a Chrome-autofilled password. Ordinary clicks stay synthetic (D-0026). It does not move focus or scroll; the page can observe one F13 keydown. Returns tabId and waitedMs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        }
+      },
+      required: ["tabId"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "browser.upload",
     description: "Set one or more local files on an input[type=file] from a tab's latest browser.observe snapshot; the snapshot names the tab. Returns as soon as the files are selected; it does not wait for the website to finish uploading or processing them. Call browser.observe again to determine progress or completion.",
     inputSchema: {
@@ -362,6 +378,9 @@ export async function callTool(
 
     case "browser.act":
       return bridge.request<BrowserActResult>("browser.act", assertBrowserActInput(args));
+
+    case "browser.activate_page":
+      return bridge.request<BrowserActivatePageResult>("browser.activate_page", assertTabTarget(args, name));
 
     case "browser.upload": {
       const input = assertBrowserUploadInput(args);

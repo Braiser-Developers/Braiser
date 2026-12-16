@@ -25,7 +25,7 @@ Braiser 现在走到哪了：正在进行的事，和要做的事，要做的按
 
 ## 等作者判断
 
-- `browser.act` click 在 Chrome 自动填了密码的登录页上不算真实用户操作，页面看到密码为空；是否改：① 整体换成 CDP Input 点击，② 加可选 CDP 点击方式，③ click 保持 D-0026 的合成点击，只在需要时先用 CDP 真实点一下空白处（做成工具或 act 的选项），④ 保持现状让 Agent 用 `debug.cdp_command` 绕过。选项 1、2 会改 D-0026 的点击做法，也要重新权衡 D-0024 放弃 CDP 点击的原因；选项 3 不动 click 本身，补测显示点空白处就够。等作者判断。详情：[事件](events/2026-12-16-autofill-password-click/README.md)。
+- `browser.activate_page`（激活页面）目前只在本地模式开放；远程模式要不要也开放，等作者判断。详情：[D-0037]、[事件](events/2026-12-16-autofill-password-click/README.md)。
 
 ## 等前置
 

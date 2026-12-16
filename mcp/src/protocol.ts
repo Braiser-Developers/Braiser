@@ -13,6 +13,7 @@ export type ExtensionRequestType =
   | "page.extract_readable_text"
   | "browser.observe"
   | "browser.act"
+  | "browser.activate_page"
   | "debug.inject_js"
   | "debug.cdp_command"
   | "extension.info";
@@ -114,6 +115,12 @@ export interface BrowserCloseTabInput {
 
 export interface BrowserShowTabInput {
   tabId: number;
+}
+
+export interface BrowserActivatePageResult {
+  ok: boolean;
+  /** How long the call waited for Chrome's transient user activation to expire. */
+  waitedMs: number;
 }
 
 export interface BrowserDownloadInput {

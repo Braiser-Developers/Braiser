@@ -79,6 +79,12 @@
 
 `changes` 可能包含 `navigated`、`url`、`title`、`newTabs`、`downloads`、`added`/`removed`（各最多 15 条）及总数。页面换成新文档时只报告跳转，`snapshotValid` 为 false。不返回任何页面文字。
 
+## browser.activate_page
+
+用 CDP `Input.dispatchKeyEvent` 向标签页发一次 F13 的 `rawKeyDown`/`keyUp`（F13 没有默认动作），然后轮询页面的 `navigator.userActivation.isActive`，等到回到 false 再返回（最多等 10 秒；页面没有 `userActivation` API 时等约 5.3 秒）。焦点和滚动位置不变；页面能观察到一次 `isTrusted` 的 F13 keydown。
+
+用于 Chrome 自动填的密码等需要真实用户输入的页面：调用一次后，紧跟着的普通 `browser.act` click 就能让页面看到自动填的值。普通点击的合成点击不变（D-0026、D-0037）。目前只在本地模式可用。
+
 ## 打开页面
 
 `browser.create_tab` 和 `browser.open_tab` 带网址时，等页面加载完（D-0022），再等 0.3 秒、期间开始跳转就跟着等完（D-0030），然后返回最终的标题和网址；总共最多等 15 秒。默认在后台打开（[D-0020]）。没有 Braised 标签页时，不指定 `tabId` 的 `open_tab` 按 `create_tab` 新建一个（[D-0025]）。读页面（observe、正文读取）时页面正在加载或还有未提交的导航（`pendingUrl`），会先等它提交完，最多 15 秒。

@@ -10,7 +10,7 @@ import { latestBuilds, RUNNING_BUILD, type BuildInfo } from "./build-info.js";
 const requestTypes = new Set([
   "browser.list_tabs", "browser.create_tab", "browser.open_tab",
   "browser.close_tab", "browser.show_tab", "browser.download", "browser.upload", "browser.observe",
-  "browser.act", "page.extract_readable_text", "debug.inject_js", "debug.cdp_command"
+  "browser.act", "browser.activate_page", "page.extract_readable_text", "debug.inject_js", "debug.cdp_command"
 ]);
 const extensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/;
 interface Pending {

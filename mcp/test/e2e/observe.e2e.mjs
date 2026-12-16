@@ -95,7 +95,18 @@ const pages = {
     });</script></body></html>`,
   '/csp.html': `<!doctype html><html><head>
     <meta http-equiv="Content-Security-Policy" content="script-src 'self'; require-trusted-types-for 'script'">
-    <title>CSP page</title></head><body><p>CSP-42</p></body></html>`
+    <title>CSP page</title></head><body><p>CSP-42</p></body></html>`,
+  // D-0037: check that activate_page grants activation with F13 and waits for it to expire.
+  '/activation.html': `<!doctype html><html><head><title>Activation</title></head><body>
+    <input id="pw" type="password" autocomplete="current-password">
+    <div id="out">ACTIVATION-42</div>
+    <script>
+      document.getElementById('pw').focus();
+      window.__keys = [];
+      document.addEventListener('keydown', event => {
+        window.__keys.push({ key: event.key, code: event.code, trusted: event.isTrusted });
+      });
+    </script></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -496,4 +507,24 @@ test('debug.inject_js reports an error when the page blocks MAIN-world script ev
   const result = await bridge.request('debug.inject_js', { tabId, script: 'return document.title;' });
   assert.equal(result.ok, false, JSON.stringify(result));
   assert.match(result.error, /Content Security Policy|unsafe-eval|could not run|failed/);
+});
+
+
+test('activate_page grants transient user activation with F13 and waits for it to expire', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/activation.html` });
+  const before = await bridge.request('debug.inject_js', { tabId, script: 'return { active: document.getElementById("pw") === document.activeElement, hasBeenActive: navigator.userActivation.hasBeenActive };' });
+  assert.deepEqual(before, { ok: true, result: { active: true, hasBeenActive: false } });
+
+  const activated = await bridge.request('browser.activate_page', { tabId });
+  assert.equal(activated.ok, true, JSON.stringify(activated));
+  assert.ok(activated.waitedMs >= 3000, JSON.stringify(activated));
+
+  const after = await bridge.request('debug.inject_js', { tabId, script: 'return { active: document.getElementById("pw") === document.activeElement, scrollY, isActive: navigator.userActivation.isActive, hasBeenActive: navigator.userActivation.hasBeenActive, keys: window.__keys };' });
+  assert.equal(after.ok, true, JSON.stringify(after));
+  assert.equal(after.result.active, true);
+  assert.equal(after.result.scrollY, 0);
+  assert.equal(after.result.isActive, false);
+  assert.equal(after.result.hasBeenActive, true);
+  assert.ok(after.result.keys.some(key => key.key === 'F13' && key.code === 'F13' && key.trusted === true), JSON.stringify(after.result.keys));
 });
