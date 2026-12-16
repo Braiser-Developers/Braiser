@@ -25,6 +25,8 @@ Braiser 现在走到哪了：正在进行的事，和要做的事，要做的按
 
 ## 等作者判断
 
+- `browser.act` click 在 Chrome 自动填了密码的登录页上不算真实用户操作，页面看到密码为空；是否把 click 改为/可选 CDP Input 事件，或保持现状让 Agent 用 `debug.cdp_command` 绕过。这会改 D-0026 的点击做法，也要重新权衡 D-0024 放弃 CDP 点击的原因；等作者判断。详情：[事件](events/2026-12-16-autofill-password-click/README.md)。
+
 ## 等前置
 
 ## 搁置
