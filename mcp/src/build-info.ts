@@ -49,9 +49,9 @@ export function versionWarnings(
   const warnings: string[] = [];
   const { latest } = report;
   if (extensionConnected && report.extension === null) {
-    warnings.push("The loaded Chrome extension is too old to report its version; reload Braiser in chrome://extensions and reopen the Bridge page.");
+    warnings.push("The loaded Chrome extension is too old to report its version; reload Braiser in chrome://extensions.");
   } else if (report.extension && latest.extension && report.extension.build !== latest.extension.build) {
-    warnings.push(`The loaded Chrome extension (${label(report.extension)}) is older than the build on disk (${label(latest.extension)}); reload Braiser in chrome://extensions and reopen the Bridge page.`);
+    warnings.push(`The loaded Chrome extension (${label(report.extension)}) is older than the build on disk (${label(latest.extension)}); reload Braiser in chrome://extensions.`);
   }
   if (report.daemon && latest.mcp && report.daemon.build !== latest.mcp.build) {
     warnings.push(`The running daemon (${label(report.daemon)}) is older than the build on disk (${label(latest.mcp)}); restart the daemon.`);

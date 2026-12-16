@@ -48,7 +48,7 @@ async function main(): Promise<void> {
       console.log(`设置：${settings.enabled ? "开启" : "关闭"}${settings.destination ? `，目标 ${settings.destination}` : ""}`);
       console.log(`状态：${status ? describe(status.tunnel) : "daemon 未运行"}`);
       if (status) {
-        console.log(`Chrome 扩展：${status.extensionConnected ? "已连接" : "未连接，请打开扩展 Bridge 页面"}`);
+        console.log(`Chrome 扩展：${status.extensionConnected ? "已连接" : "未连接，重新加载扩展或重启 Chrome"}`);
         for (const warning of versionWarnings(status.versions, RUNNING_BUILD, latestBuilds().mcp, "local", status.extensionConnected)) console.log(`注意：${warning}`);
       }
       return;
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
     }
     console.log(describe(status));
     console.log(`远程凭据文件：${remoteTokenFile}（只复制此文件，不要复制 local-token）`);
-    if (!(await bridge.status()).extensionConnected) console.log("Chrome 扩展未连接，请从扩展弹窗打开 Bridge 页面");
+    if (!(await bridge.status()).extensionConnected) console.log("Chrome 扩展未连接，请重新加载扩展或重启 Chrome");
     if (status.state !== "connected") process.exitCode = 1;
   } finally {
     bridge.close();
