@@ -20,4 +20,4 @@
 
 ## 与本项目的关系
 
-Braiser 目前只支持 Chrome；2026-12-17 讨论了 Safari 的可行性，还没有决定做不做。上面这些 API 缺位会直接影响 [D-0033](../../design/decisions/D-0033-live-tabs-without-focus.md)（用调试器让后台标签页活着）、[D-0026](../../design/decisions/D-0026-open-new-tabs-from-clicks-in-background.md)（不用 CDP 点击、后台开新标签）、[D-0037](../../design/decisions/D-0037-activate-page.md)（F13 激活）、`browser.upload`（用 CDP 设置文件输入框）和 `browser.download`（用 `chrome.downloads`）；Braised 标签组依赖 `tabs.group` / `tabGroups`。spec 总览还没有 Safari 的部分。
+Braiser 目前只支持 Chrome；2026-12-17 作者问过 Safari 的可行性，说先问问、暂时算了，不做 Safari 支持。上面这些 API 缺位会直接影响 [D-0033](../../design/decisions/D-0033-live-tabs-without-focus.md)（用调试器让后台标签页活着）、[D-0026](../../design/decisions/D-0026-open-new-tabs-from-clicks-in-background.md)（不用 CDP 点击、后台开新标签）、[D-0037](../../design/decisions/D-0037-activate-page.md)（F13 激活）、`browser.upload`（用 CDP 设置文件输入框）和 `browser.download`（用 `chrome.downloads`）；Braised 标签组依赖 `tabs.group` / `tabGroups`。spec 总览还没有 Safari 的部分。
