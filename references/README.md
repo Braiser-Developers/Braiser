@@ -60,3 +60,4 @@
 | Stagehand | [act/observe/extract](Stagehand.md) | — |
 | Chrome 后台标签页 | [不渲染的现象、焦点模拟、调试器与 Playwright 的默认设置](Chrome-background-tabs.md) | — |
 | Chrome 扩展的后台进程 | [WebSocket 保活、闹钟与睡眠、Braiser 改用 Bridge 页的历史](Chrome-extension-service-worker.md) | — |
+| Safari Web Extensions | [和 Braiser 有关的 API 支持、待核实项](Safari-WebExtensions.md) | — |
