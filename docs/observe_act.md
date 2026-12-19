@@ -95,7 +95,7 @@
 
 ## page.extract_readable_text
 
-只读主 frame：content script 返回 `document.documentElement.outerHTML`，MCP 所在主机按 [Markdown 协议](markdown_pipeline.md) 转成 Markdown，不截断，没有元素编号。
+读所有可达的 frame：content script 返回主 frame 的完整 HTML 和各 iframe 的 `body`；iframe 内容以 `<section data-braizer-frame="frameId"><h2>iframe 标题</h2>...</section>` 追加在主文档 `</body>` 前（按 frameId 排序，不插回原 iframe 位置）；读不到的 frame 写 `[Braiser could not read iframe content]`。主 frame 和 iframe 里密码框的值都替换为 `[MASKED]`。MCP 所在主机把合并后的 HTML 按 [Markdown 协议](markdown_pipeline.md) 转成 Markdown，不截断，没有元素编号。
 
 ## 当前局限
 
@@ -103,10 +103,10 @@
 - 没有交互角色、也没设指针光标的 JS 可点击元素拿不到编号。
 - 浏览器原生对话框（alert、confirm）会阻塞页面，动作结果无法报告。
 - 跨源 iframe 里的文件输入框无法上传。
-- 正文读取不包含 iframe 和 shadow DOM 内容，也不经过 CSS 计算（推断，未实测）。
+- 正文读取包含可达 iframe 的正文（追加在末尾，不插回原位置）；不包含 shadow DOM 内容，也不经过 CSS 计算（推断，未实测）。
 - 体积：2026-11-30 京东搜索页在作者的 Chrome 里 38.8k 字符（加 D-0028、D-0029 之前 70.7k）。2026-11-13 在测试 Chromium 中，英文维基约 14.8k token、中文维基约 11.0k、GitHub 仓库页约 9.5k（o200k 分词器）。维基剩下的大头是参考文献的可见正文，GitHub 是 README 和文件列表。见 [2026-11-13 浏览器快照 token 实测](../references/browser-snapshot-tokens-2026-11-13.md)。
 
 ## 测试
 
 - `npm test` 包含 [render.test.mjs](../extension/test/render.test.mjs)：渲染格式、编号规则、行内处理、清单比较。
-- `npm run test:e2e` 运行 [observe.e2e.mjs](../mcp/test/e2e/observe.e2e.mjs)：在 Chromium 里加载扩展，经真实 daemon 验证表单当前值、shadow DOM、iframe、长文字、动作结果、上传和跳转，以及点击打开的新标签页在后台、无名元素的提示、文字碎片按排版合并、打开页面时等加载，还有密码框的内容不出现在快照、动作结果和 Markdown 里（D-0032），以及后台标签页照常渲染、几个标签页同时操作（D-0033）。测试自己启动 Chromium，再用 Playwright 的 `connectOverCDP` 加 `noDefaults: true` 连上：Playwright 自己启动时会关掉弹窗拦截，还会对每个页面发焦点模拟，让后台标签页始终可见，和作者的 Chrome 不一样。需要先 `npx playwright-core install chromium`。
+- `npm run test:e2e` 运行 [observe.e2e.mjs](../mcp/test/e2e/observe.e2e.mjs)：在 Chromium 里加载扩展，经真实 daemon 验证表单当前值、shadow DOM、iframe、长文字、动作结果、上传和跳转，以及点击打开的新标签页在后台、无名元素的提示、文字碎片按排版合并、打开页面时等加载，还有密码框的内容不出现在快照、动作结果和 Markdown 里（D-0032），以及后台标签页照常渲染、几个标签页同时操作（D-0033）、page.extract_readable_text 包含 iframe 正文、F13 激活页面（D-0037）。测试自己启动 Chromium，再用 Playwright 的 `connectOverCDP` 加 `noDefaults: true` 连上：Playwright 自己启动时会关掉弹窗拦截，还会对每个页面发焦点模拟，让后台标签页始终可见，和作者的 Chrome 不一样。需要先 `npx playwright-core install chromium`。

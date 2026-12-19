@@ -172,7 +172,7 @@ npm run cli -- observe [tabId]   # dom、markdown 等同理；不写 tabId 时�
 - `browser.upload`：把本地绝对路径指向的普通文件设置到 observe 快照中的 `<input type="file">`；文件选入后立即返回，不等待网页完成上传或处理。
 - `debug.inject_js`：仅用于调试，向目标页面 MAIN world 注入 JavaScript，并返回 JSON 可序列化结果；页面阻止注入时返回错误。
 - `debug.cdp_command`：仅用于调试，向目标 tab 发送 Chrome DevTools Protocol 命令，并返回 JSON 可序列化结果。
-- `page.extract_readable_text`：抽取目标页面运行时 DOM，并复用 Markdown pipeline，在返回对象的 `text` 字段中提供 Markdown。
+- `page.extract_readable_text`：抽取目标页面运行时 DOM（包括可达 iframe 的正文，追加在末尾），并复用 Markdown pipeline，在返回对象的 `text` 字段中提供 Markdown。
 - `page.save_page`：抽取目标页面并保存为 Markdown。
 
 保存的页面写入：

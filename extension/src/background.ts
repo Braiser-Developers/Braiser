@@ -465,8 +465,42 @@ function normalizeDownloadFilename(filename: string): string {
 
 async function extractReadablePage(input: TabTarget): Promise<ReadablePage> {
   const tab = await getSettledTab(input, "page.extract_readable_text");
-  await ensureContentScript(tab.id);
-  return sendContentRequestToFrame<ReadablePage>(tab.id, 0, { type: "page.extract_readable_text" });
+  const frameIds = await ensureContentScript(tab.id);
+  const results = await Promise.all(frameIds.map(async frameId => {
+    try {
+      const page = await sendContentRequestToFrame<ReadablePage>(tab.id, frameId, { type: "page.extract_readable_text" });
+      return { frameId, page };
+    } catch {
+      return { frameId, page: undefined };
+    }
+  }));
+  const main = results.find(result => result.frameId === 0)?.page;
+  if (!main) throw new Error("Could not read the main frame");
+  const frames = results.filter(result => result.frameId !== 0).sort((a, b) => a.frameId - b.frameId);
+  if (!frames.length) return main;
+
+  const parts: string[] = [];
+  const texts: string[] = [main.text];
+  for (const frame of frames) {
+    if (!frame.page) {
+      parts.push(`<section data-braizer-frame="${frame.frameId}"><p>[Braiser could not read iframe content]</p></section>`);
+      texts.push("[Braiser could not read iframe content]");
+      continue;
+    }
+    const title = frame.page.title || frame.page.url || `iframe ${frame.frameId}`;
+    const body = frame.page.bodyHtml ?? `<pre>${escapeHtml(frame.page.text)}</pre>`;
+    parts.push(`<section data-braizer-frame="${frame.frameId}"><h2>${escapeHtml(title)}</h2>${body}</section>`);
+    texts.push(frame.page.text);
+  }
+  const block = parts.join("\n");
+  const html = /<\/body>/i.test(main.html)
+    ? main.html.replace(/<\/body>/i, `\n${block}\n</body>`)
+    : `${main.html}\n${block}`;
+  return { ...main, html, text: texts.filter(Boolean).join("\n\n") };
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 // D-0016: every frame renders its own snapshot; iframe placeholders are replaced here.

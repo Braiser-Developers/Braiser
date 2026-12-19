@@ -106,7 +106,11 @@ const pages = {
       document.addEventListener('keydown', event => {
         window.__keys.push({ key: event.key, code: event.code, trusted: event.isTrusted });
       });
-    </script></body></html>`
+    </script></body></html>`,
+  '/sandbox.html': `<!doctype html><html><head><title>Sandbox page</title></head><body>
+    <p>MAIN-42</p><iframe sandbox="allow-scripts" src="/frame-sandbox.html" title="Sandboxed frame"></iframe></body></html>`,
+  '/frame-sandbox.html': `<!doctype html><html><head><title>Sandboxed frame</title></head><body>
+    <p>SANDBOX-IFRAME-42</p><p>Code block text CODE-42</p></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -527,4 +531,17 @@ test('activate_page grants transient user activation with F13 and waits for it t
   assert.equal(after.result.isActive, false);
   assert.equal(after.result.hasBeenActive, true);
   assert.ok(after.result.keys.some(key => key.key === 'F13' && key.code === 'F13' && key.trusted === true), JSON.stringify(after.result.keys));
+});
+
+
+test('page.extract_readable_text includes iframe content that observe can read', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/sandbox.html` });
+  const snapshot = await bridge.request('browser.observe', { tabId });
+  assert.match(snapshot.text, /SANDBOX-IFRAME-42/);
+
+  const page = await bridge.request('page.extract_readable_text', { tabId });
+  assert.ok(page.html.includes('SANDBOX-IFRAME-42'), page.html);
+  assert.ok(page.text.includes('SANDBOX-IFRAME-42'), page.text);
+  assert.ok(page.html.includes('CODE-42'), page.html);
 });

@@ -86,19 +86,32 @@ function extractReadablePage(): ReadablePage {
     title: document.title,
     url: location.href,
     html: htmlWithoutSecrets(),
+    bodyHtml: bodyWithoutSecrets(),
     text: document.body?.innerText ?? ""
   };
 }
 
 // D-0032: what is typed into a box is not in the HTML, but a value attribute written by the page is.
-function htmlWithoutSecrets(): string {
-  const carriesSecret = (input: Element) => isSecretInput(input) && !!input.getAttribute("value");
-  if (!Array.from(document.querySelectorAll("input[value]")).some(carriesSecret)) return document.documentElement.outerHTML;
-  const clone = document.documentElement.cloneNode(true) as Element;
+function carriesSecret(input: Element): boolean {
+  return isSecretInput(input) && !!input.getAttribute("value");
+}
+
+function maskSecretsInClone(root: Element): Element {
+  if (!Array.from(root.querySelectorAll("input[value]")).some(carriesSecret)) return root;
+  const clone = root.cloneNode(true) as Element;
   for (const input of Array.from(clone.querySelectorAll("input[value]"))) {
     if (carriesSecret(input)) input.setAttribute("value", SECRET_MASK);
   }
-  return clone.outerHTML;
+  return clone;
+}
+
+function htmlWithoutSecrets(): string {
+  return maskSecretsInClone(document.documentElement).outerHTML;
+}
+
+function bodyWithoutSecrets(): string {
+  if (!document.body) return "";
+  return maskSecretsInClone(document.body).innerHTML;
 }
 
 async function observeFrame(input: ContentObserveInput): Promise<FrameSnapshotResult> {

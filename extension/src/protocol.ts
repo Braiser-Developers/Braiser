@@ -127,6 +127,8 @@ export interface ReadablePage {
   title: string;
   url: string;
   html: string;
+  /** Masked body innerHTML, used when this document is an iframe merged into another page. */
+  bodyHtml?: string;
   text: string;
 }
 

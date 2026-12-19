@@ -44,3 +44,4 @@
 | [2026-12-11-d-0035-background-connection](2026-12-11-d-0035-background-connection/README.md) | D-0035 扩展后台进程自己连接 daemon | 已结束 |
 | [2026-12-13-colab-menu-feedback](2026-12-13-colab-menu-feedback/README.md) | Colab 页上 act 点不开 goog-menu 菜单项、debug_inject_js 返回 null | 已结束 |
 | [2026-12-16-autofill-password-click](2026-12-16-autofill-password-click/README.md) | act click 点不出 Chrome 自动填的密码 | 已结束 |
+| [2026-12-19-extract-iframe-content](2026-12-19-extract-iframe-content/README.md) | page.extract_readable_text 读不到 iframe 正文 | 已结束 |
