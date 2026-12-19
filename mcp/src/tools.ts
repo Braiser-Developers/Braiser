@@ -234,7 +234,7 @@ export const tools: Tool[] = [
   },
   {
     name: "browser.press_key",
-    description: "Press a key once in a Braised tab, for page shortcuts such as Control+`. Sends a trusted keydown and keyup to the page's currently focused element; it does not target an element, change focus or scroll. key is the KeyboardEvent.key value; code is the optional KeyboardEvent.code (inferred for single letters, digits and space); modifiers is a subset of Alt, Control, Meta and Shift. Use browser.act input-text to type text into a field. Waits briefly for the page to settle. Returns ok. Local mode only for now.",
+    description: "Press a key once in a Braised tab, for page shortcuts such as Control+`. Sends a trusted keydown and keyup to the page's currently focused element; it does not target an element, change focus or scroll. key is the KeyboardEvent.key value; code is the optional KeyboardEvent.code (inferred for single letters, digits and space); modifiers is a subset of Alt, Control, Meta and Shift. Use browser.act input-text to type text into a field. Waits briefly for the page to settle. Returns ok.",
     inputSchema: {
       type: "object",
       properties: {

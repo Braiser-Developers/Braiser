@@ -62,7 +62,7 @@ Braiser 是一个简易的 MCP 工具，给 Agent 提供轻量的浏览器操作
 
 远程 Linux 服务器上的 Agent 可以通过 Braiser MCP 操作本机浏览器。当前先支持浏览、点击、填写和读取页面内容；远程访问平时关着，作者需要时自己打开 [D-0002]、[D-0018]。
 
-做法：Linux 运行 MCP，浏览器主机运行 daemon 和扩展；本机发起 SSH 反向隧道；用 local-token 和 remote-token 区分本机完整能力与远程受限能力 [D-0002]、[D-0003]。远程身份只允许状态、标签管理、observe、act 和页面读取，不暴露上传、下载、保存文件和任意 JS/CDP [D-0003]。
+做法：Linux 运行 MCP，浏览器主机运行 daemon 和扩展；本机发起 SSH 反向隧道；用 local-token 和 remote-token 区分本机完整能力与远程受限能力 [D-0002]、[D-0003]。远程身份只允许状态、标签管理、observe、act、激活页面、按键和页面读取，不暴露上传、下载、保存文件和任意 JS/CDP [D-0003]、[D-0040]。
 
 ## 使用场景
 

@@ -113,7 +113,7 @@ test('remote boundaries are enforced by both MCP and daemon, local tools still w
     if (name !== 'page.save_page') await assert.rejects(f.remote.request(name, {}), /unavailable/);
   }
   assert.deepEqual(seen, []);
-  for (const name of ['browser.observe', 'browser.act', 'browser.list_tabs', 'page.extract_readable_text']) {
+  for (const name of ['browser.observe', 'browser.act', 'browser.list_tabs', 'page.extract_readable_text', 'browser.activate_page', 'browser.press_key']) {
     assert.deepEqual(await f.remote.request(name, {}), { result: name });
   }
   await f.local.request('debug.inject_js', { script: '1' });

@@ -84,11 +84,11 @@
 
 用 CDP `Input.dispatchKeyEvent` 向标签页发一次 F13 的 `rawKeyDown`/`keyUp`（F13 没有默认动作），然后轮询页面的 `navigator.userActivation.isActive`，等到回到 false 再返回（最多等 10 秒；页面没有 `userActivation` API 时等约 5.3 秒）。焦点和滚动位置不变；页面能观察到一次 `isTrusted` 的 F13 keydown。
 
-用于 Chrome 自动填的密码等需要真实用户输入的页面：调用一次后，紧跟着的普通 `browser.act` click 就能让页面看到自动填的值。普通点击的合成点击不变（D-0026、D-0037）。目前只在本地模式可用。
+用于 Chrome 自动填的密码等需要真实用户输入的页面：调用一次后，紧跟着的普通 `browser.act` click 就能让页面看到自动填的值。普通点击的合成点击不变（D-0026、D-0037）。
 
 ## browser.press_key
 
-向标签页当前获得焦点的元素发一次受信任的按键：CDP `Input.dispatchKeyEvent` 的 `rawKeyDown`/`keyUp`，带 `key`、`code` 和 `modifiers`。`key` 是 `KeyboardEvent.key`；`code` 是 `KeyboardEvent.code`，不传时对单字母、数字、空格推成 `KeyA`/`Digit1`/`Space`；`modifiers` 是 `Alt`/`Control`/`Meta`/`Shift` 的数组。不改变焦点和滚动；发送后等待页面稳定（约 0.4 秒，有导航就等加载完）。用于网站快捷键；往输入框打字用 `browser.act input-text`。目前只在本地模式可用（D-0039）。
+向标签页当前获得焦点的元素发一次受信任的按键：CDP `Input.dispatchKeyEvent` 的 `rawKeyDown`/`keyUp`，带 `key`、`code` 和 `modifiers`。`key` 是 `KeyboardEvent.key`；`code` 是 `KeyboardEvent.code`，不传时对单字母、数字、空格推成 `KeyA`/`Digit1`/`Space`；`modifiers` 是 `Alt`/`Control`/`Meta`/`Shift` 的数组。不改变焦点和滚动；发送后等待页面稳定（约 0.4 秒，有导航就等加载完）。用于网站快捷键；往输入框打字用 `browser.act input-text`（D-0039）。
 
 ## 打开页面
 
