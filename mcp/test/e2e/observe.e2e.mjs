@@ -117,7 +117,19 @@ const pages = {
     <canvas width="300" height="150" aria-label="Document body" style="width:300px;height:150px"></canvas>
     <canvas width="16" height="16" style="width:16px;height:16px"></canvas>
     <canvas width="500" height="500" style="display:none"></canvas>
-    <script>document.querySelector('canvas').getContext('2d').fillRect(0, 0, 10, 10);</script></body></html>`
+    <script>document.querySelector('canvas').getContext('2d').fillRect(0, 0, 10, 10);</script></body></html>`,
+  '/keys.html': `<!doctype html><html><head><title>Keys</title></head><body>
+    <div id="out">NONE-42</div>
+    <script>
+      window.__keys = [];
+      addEventListener('keydown', event => {
+        window.__keys.push({ type: 'keydown', key: event.key, code: event.code, ctrl: event.ctrlKey, trusted: event.isTrusted });
+        if (event.ctrlKey && event.key === String.fromCharCode(96)) document.getElementById('out').textContent = 'SHORTCUT-42';
+      });
+      addEventListener('keyup', event => {
+        window.__keys.push({ type: 'keyup', key: event.key, code: event.code, ctrl: event.ctrlKey, trusted: event.isTrusted });
+      });
+    </script></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -569,4 +581,19 @@ test('canvas content hint appears in observe and page.extract_readable_text', as
   assert.equal(page.canvas?.largest?.height, 150);
   assert.equal(page.canvas?.largest?.label, 'Document body');
   assert.ok(page.canvas?.domTextLength > 0);
+});
+
+
+test('browser.press_key sends a trusted key with modifiers to the page', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/keys.html` });
+  const result = await bridge.request('browser.press_key', { tabId, key: '`', code: 'Backquote', modifiers: ['Control'] });
+  assert.deepEqual(result, { ok: true });
+  const keys = await bridge.request('debug.inject_js', { tabId, script: 'return window.__keys;' });
+  assert.equal(keys.ok, true, JSON.stringify(keys));
+  const seen = keys.result;
+  assert.ok(seen.some(key => key.type === 'keydown' && key.key === '`' && key.code === 'Backquote' && key.ctrl === true && key.trusted === true), JSON.stringify(seen));
+  assert.ok(seen.some(key => key.type === 'keyup' && key.key === '`' && key.code === 'Backquote' && key.ctrl === true && key.trusted === true), JSON.stringify(seen));
+  const snapshot = await bridge.request('browser.observe', { tabId });
+  assert.match(snapshot.text, /SHORTCUT-42/);
 });

@@ -12,6 +12,7 @@ export type ExtensionRequestType =
   | "browser.observe"
   | "browser.act"
   | "browser.activate_page"
+  | "browser.press_key"
   | "debug.inject_js"
   | "debug.cdp_command"
   | "extension.info";
@@ -80,6 +81,20 @@ export interface BrowserCloseTabInput {
 
 export interface BrowserShowTabInput {
   tabId: number;
+}
+
+export type PressKeyModifier = "Alt" | "Control" | "Meta" | "Shift";
+
+export interface BrowserPressKeyInput extends TabTarget {
+  /** KeyboardEvent.key, e.g. "`", "Enter", "F5". */
+  key: string;
+  /** KeyboardEvent.code; inferred for single letters, digits and space when omitted. */
+  code?: string;
+  modifiers?: PressKeyModifier[];
+}
+
+export interface BrowserPressKeyResult {
+  ok: boolean;
 }
 
 export interface BrowserActivatePageResult {

@@ -9,6 +9,8 @@ import {
   type BrowserDownloadInput,
   type BrowserDownloadResult,
   type BrowserOpenTabInput,
+  type BrowserPressKeyInput,
+  type BrowserPressKeyResult,
   type BrowserShowTabInput,
   type BrowserTabInfo,
   type BrowserTabList,
@@ -29,6 +31,7 @@ import {
   type FrameSnapshotResult,
   type PageSnapshot,
   type PopupRequest,
+  type PressKeyModifier,
   type PopupStatus,
   type PopupTabInfo,
   type ReadablePage,
@@ -125,6 +128,8 @@ async function handleExtensionRequest(request: ExtensionRequest): Promise<unknow
       return actOnPage(request.payload as BrowserActInput);
     case "browser.activate_page":
       return activatePage(request.payload as TabTarget);
+    case "browser.press_key":
+      return pressKey(request.payload as BrowserPressKeyInput);
     case "debug.inject_js":
       return injectDebugJs(request.payload as DebugInjectJsInput);
     case "debug.cdp_command":
@@ -697,6 +702,38 @@ async function actOnPage(input: BrowserActInput): Promise<BrowserActResult> {
     if (diff.removedCount) { changes.removed = diff.removed; changes.removedCount = diff.removedCount; }
   }
   return { ok: true, snapshotValid: after.hasSnapshot, changes };
+}
+
+// D-0039: send one trusted key press to the page's focused element, for site shortcuts.
+const PRESS_KEY_MODIFIER_BITS: Record<PressKeyModifier, number> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+
+function defaultCodeForKey(key: string): string {
+  if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^[0-9]$/.test(key)) return `Digit${key}`;
+  if (key === " ") return "Space";
+  return key;
+}
+
+async function pressKey(input: BrowserPressKeyInput): Promise<BrowserPressKeyResult> {
+  const tab = await getBraisedTabById(requireTabId(input, "browser.press_key"));
+  if (typeof input.key !== "string" || !input.key) throw new Error("browser.press_key requires a non-empty key string");
+  if (input.code !== undefined && typeof input.code !== "string") throw new Error("browser.press_key code must be a string when provided");
+  const modifiers = input.modifiers ?? [];
+  if (!Array.isArray(modifiers)) throw new Error("browser.press_key modifiers must be an array");
+  let modifierBits = 0;
+  for (const modifier of modifiers) {
+    const bit = PRESS_KEY_MODIFIER_BITS[modifier];
+    if (!bit) throw new Error(`Unsupported modifier: ${String(modifier)}`);
+    modifierBits |= bit;
+  }
+  const code = input.code || defaultCodeForKey(input.key);
+  await withDebuggerSession(tab.id, async (target) => {
+    const event = { key: input.key, code, modifiers: modifierBits };
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", { type: "rawKeyDown", ...event });
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  });
+  await waitForPageToSettle(tab.id);
+  return { ok: true };
 }
 
 // D-0037: Chrome exposes an autofilled password only after a trusted user input. F13 has no default

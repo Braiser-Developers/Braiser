@@ -86,6 +86,10 @@
 
 用于 Chrome 自动填的密码等需要真实用户输入的页面：调用一次后，紧跟着的普通 `browser.act` click 就能让页面看到自动填的值。普通点击的合成点击不变（D-0026、D-0037）。目前只在本地模式可用。
 
+## browser.press_key
+
+向标签页当前获得焦点的元素发一次受信任的按键：CDP `Input.dispatchKeyEvent` 的 `rawKeyDown`/`keyUp`，带 `key`、`code` 和 `modifiers`。`key` 是 `KeyboardEvent.key`；`code` 是 `KeyboardEvent.code`，不传时对单字母、数字、空格推成 `KeyA`/`Digit1`/`Space`；`modifiers` 是 `Alt`/`Control`/`Meta`/`Shift` 的数组。不改变焦点和滚动；发送后等待页面稳定（约 0.4 秒，有导航就等加载完）。用于网站快捷键；往输入框打字用 `browser.act input-text`。目前只在本地模式可用（D-0039）。
+
 ## 打开页面
 
 `browser.create_tab` 和 `browser.open_tab` 带网址时，等页面加载完（D-0022），再等 0.3 秒、期间开始跳转就跟着等完（D-0030），然后返回最终的标题和网址；总共最多等 15 秒。默认在后台打开（[D-0020]）。没有 Braised 标签页时，不指定 `tabId` 的 `open_tab` 按 `create_tab` 新建一个（[D-0025]）。读页面（observe、正文读取）时页面正在加载或还有未提交的导航（`pendingUrl`），会先等它提交完，最多 15 秒。

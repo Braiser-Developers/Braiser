@@ -3,8 +3,8 @@
 - 日期：2026-12-20（00:0x）
 - 状态：已结束
 - 是什么：主 agent 在本地模式用 Braiser 0.5.2（MCP、daemon、扩展都是 0.5.2）操作一份要登录的腾讯文档（`docs.qq.com/doc/<id>`）时报的三条使用反馈。经主 agent 转述，作者没参与。
-- 结论：第 1 条（canvas 提示）作者已决定做通用启发式提示，已实现为 [D-0038](../../design/decisions/D-0038-canvas-note.md)；第 2、3 条仍挂 [STATUS.md](../../STATUS.md)「等作者判断」。
-- 参见：[D-0016](../../design/decisions/D-0016-observe-output-format.md)、[D-0027](../../design/decisions/D-0027-hint-for-unnamed-elements.md)、[D-0037](../../design/decisions/D-0037-activate-page.md)、[D-0038](../../design/decisions/D-0038-canvas-note.md)
+- 结论：第 1 条（canvas 提示）已实现为 [D-0038](../../design/decisions/D-0038-canvas-note.md)；第 2 条（按键动作）作者同意加，已实现为 [D-0039](../../design/decisions/D-0039-press-key.md)；第 3 条仍挂 [STATUS.md](../../STATUS.md)「等作者判断」。
+- 参见：[D-0016](../../design/decisions/D-0016-observe-output-format.md)、[D-0027](../../design/decisions/D-0027-hint-for-unnamed-elements.md)、[D-0037](../../design/decisions/D-0037-activate-page.md)、[D-0038](../../design/decisions/D-0038-canvas-note.md)、[D-0039](../../design/decisions/D-0039-press-key.md)
 
 ## 1. 正文是 canvas 画的，主功能读不到
 
@@ -38,7 +38,16 @@
 - 例子：`2 visible canvases; largest 300×150 (about 14% of the viewport; aria-label "Document body"). Text drawn on a canvas is not included in this result. Visible DOM text: about 29 characters.`
 - 验证：新增 e2e `canvas content hint appears in observe and page.extract_readable_text`（2 个可见 canvas + 1 个隐藏 canvas）；新增单测 `canvas note reports visible canvas count, largest canvas and DOM text length`；`npm test` 30 个、e2e 17 个通过。
 
+### 按键动作（2026-12-20，D-0039）
+
+作者：按键动作可以加。
+
+- 新增独立工具 `browser.press_key({tabId, key, code?, modifiers?})`：通过调试器发 CDP `Input.dispatchKeyEvent` 的 `rawKeyDown`/`keyUp`；`modifiers` 是 `Alt`/`Control`/`Meta`/`Shift` 数组，转成位掩码；`code` 不传时对单字母/数字/空格自动推断；发给页面当前焦点，不改焦点和滚动；发完等待页面稳定。目前只在本地模式开放。
+- 新增 e2e `browser.press_key sends a trusted key with modifiers to the page`：发 Control+`` ` ``，断言页面收到受信任的 keydown/keyup 且快捷键生效。
+- `npm test` 30 个、e2e 18 个通过。
+
 ## 怎么处理
 
 - canvas 提示：已实现（D-0038）。
-- 按键动作、可点击 `generic` 图标的 id：还没有改，仍见 [STATUS.md](../../STATUS.md)「等作者判断」；第 3 条还需要页面的 DOM 或更具体的元素信息才能确认原因。
+- 按键动作：已实现（D-0039）。
+- 可点击 `generic` 图标的 id：还没有改，仍见 [STATUS.md](../../STATUS.md)「等作者判断」；还需要页面的 DOM 或更具体的元素信息才能确认原因。

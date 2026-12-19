@@ -8,6 +8,8 @@ import type {
   BrowserActInput,
   BrowserActResult,
   BrowserActivatePageResult,
+  BrowserPressKeyInput,
+  BrowserPressKeyResult,
   BrowserCloseTabInput,
   BrowserCreateTabInput,
   BrowserDownloadInput,
@@ -231,6 +233,34 @@ export const tools: Tool[] = [
     }
   },
   {
+    name: "browser.press_key",
+    description: "Press a key once in a Braised tab, for page shortcuts such as Control+`. Sends a trusted keydown and keyup to the page's currently focused element; it does not target an element, change focus or scroll. key is the KeyboardEvent.key value; code is the optional KeyboardEvent.code (inferred for single letters, digits and space); modifiers is a subset of Alt, Control, Meta and Shift. Use browser.act input-text to type text into a field. Waits briefly for the page to settle. Returns ok. Local mode only for now.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tabId: {
+          type: "number",
+          description: "Tab id from browser.list_tabs or browser.create_tab."
+        },
+        key: {
+          type: "string",
+          description: "KeyboardEvent.key value, such as \"`\" or \"Enter\"."
+        },
+        code: {
+          type: "string",
+          description: "Optional KeyboardEvent.code, such as \"Backquote\". Inferred for single letters, digits and space when omitted."
+        },
+        modifiers: {
+          type: "array",
+          items: { type: "string", enum: ["Alt", "Control", "Meta", "Shift"] },
+          description: "Modifier keys held during the press."
+        }
+      },
+      required: ["tabId", "key"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "browser.upload",
     description: "Set one or more local files on an input[type=file] from a tab's latest browser.observe snapshot; the snapshot names the tab. Returns as soon as the files are selected; it does not wait for the website to finish uploading or processing them. Call browser.observe again to determine progress or completion.",
     inputSchema: {
@@ -382,6 +412,9 @@ export async function callTool(
     case "browser.activate_page":
       return bridge.request<BrowserActivatePageResult>("browser.activate_page", assertTabTarget(args, name));
 
+    case "browser.press_key":
+      return bridge.request<BrowserPressKeyResult>("browser.press_key", assertBrowserPressKeyInput(args));
+
     case "browser.upload": {
       const input = assertBrowserUploadInput(args);
       const files = await validateUploadFiles(input.files);
@@ -463,6 +496,23 @@ function assertBrowserCloseTabInput(args: Record<string, unknown>): BrowserClose
 
 function assertBrowserShowTabInput(args: Record<string, unknown>): BrowserShowTabInput {
   return assertTabTarget(args, "browser.show_tab");
+}
+
+function assertBrowserPressKeyInput(args: Record<string, unknown>): BrowserPressKeyInput {
+  if (typeof args.key !== "string" || !args.key) throw new Error("browser.press_key requires a non-empty key string");
+  if (args.code !== undefined && typeof args.code !== "string") throw new Error("browser.press_key code must be a string when provided");
+  const allowed = new Set(["Alt", "Control", "Meta", "Shift"]);
+  if (args.modifiers !== undefined) {
+    if (!Array.isArray(args.modifiers) || args.modifiers.some(modifier => typeof modifier !== "string" || !allowed.has(modifier))) {
+      throw new Error("browser.press_key modifiers must be an array of Alt, Control, Meta, Shift");
+    }
+  }
+  return {
+    tabId: assertTabTarget(args, "browser.press_key").tabId,
+    key: args.key,
+    code: args.code as string | undefined,
+    modifiers: args.modifiers as BrowserPressKeyInput["modifiers"]
+  };
 }
 
 function assertBrowserDownloadInput(args: Record<string, unknown>): BrowserDownloadInput {
