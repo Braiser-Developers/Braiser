@@ -14,6 +14,8 @@ import {
   type BrowserTabList,
   type BrowserUploadInput,
   type BrowserUploadResult,
+  type CanvasLargest,
+  type CanvasSummary,
   type ContentActResult,
   type ContentInventory,
   type ContentOpenNewTabRequest,
@@ -496,7 +498,49 @@ async function extractReadablePage(input: TabTarget): Promise<ReadablePage> {
   const html = /<\/body>/i.test(main.html)
     ? main.html.replace(/<\/body>/i, `\n${block}\n</body>`)
     : `${main.html}\n${block}`;
-  return { ...main, html, text: texts.filter(Boolean).join("\n\n") };
+  const canvas = mergeCanvasSummaries([
+    { canvas: main.canvas },
+    ...frames.map(frame => ({ frameTitle: frame.page ? frame.page.title || frame.page.url : undefined, canvas: frame.page?.canvas }))
+  ]);
+  return { ...main, html, text: texts.filter(Boolean).join("\n\n"), canvas };
+}
+
+function mergeCanvasSummaries(entries: Array<{ frameTitle?: string; canvas?: CanvasSummary }>): CanvasSummary | undefined {
+  let count = 0;
+  let domTextLength = 0;
+  let largest: CanvasLargest | undefined;
+  for (const entry of entries) {
+    const summary = entry.canvas;
+    if (!summary) continue;
+    count += summary.count;
+    domTextLength += summary.domTextLength;
+    if (summary.largest && (!largest || summary.largest.width * summary.largest.height > largest.width * largest.height)) {
+      largest = { ...summary.largest, ...(entry.frameTitle ? { frameTitle: entry.frameTitle } : {}) };
+    }
+  }
+  return count > 0 ? { count, largest, domTextLength } : undefined;
+}
+
+function formatCanvasNote(summary: CanvasSummary, target: "result" | "snapshot"): string {
+  const plural = summary.count === 1 ? "canvas" : "canvases";
+  let text = `${summary.count} visible ${plural}`;
+  const largest = summary.largest;
+  if (largest) {
+    const ratio = largest.viewportWidth > 0 && largest.viewportHeight > 0
+      ? (largest.width * largest.height) / (largest.viewportWidth * largest.viewportHeight)
+      : 0;
+    const percent = ratio >= 1
+      ? "larger than the viewport"
+      : ratio < 0.01
+        ? "less than 1% of the viewport"
+        : `about ${Math.round(ratio * 100)}% of the viewport`;
+    let detail = `${largest.width}×${largest.height} (${percent}`;
+    if (largest.label) detail += `; ${largest.labelSource ?? "label"} ${JSON.stringify(largest.label)}`;
+    if (largest.frameTitle) detail += `; in iframe ${JSON.stringify(largest.frameTitle.slice(0, 80))}`;
+    detail += ")";
+    text += `; largest ${detail}`;
+  }
+  return `${text}. Text drawn on a canvas is not included in this ${target}. Visible DOM text: about ${summary.domTextLength.toLocaleString("en-US")} characters.`;
 }
 
 function escapeHtml(value: string): string {
@@ -532,6 +576,15 @@ async function observePage(input: TabTarget): Promise<PageSnapshot> {
   const main = results.get(0);
   if (!main) throw new Error("Could not observe the page");
 
+  const canvas = mergeCanvasSummaries([
+    { canvas: main.canvas },
+    ...frameIds.filter(frameId => frameId !== 0).map(frameId => {
+      const result = results.get(frameId);
+      return { frameTitle: result?.title || result?.url, canvas: result?.canvas };
+    })
+  ]);
+  const canvasNote = canvas ? formatCanvasNote(canvas, "snapshot") : undefined;
+
   const used = new Set<number>([0]);
   const expand = (text: string, depth: number): string => text.replace(FRAME_TOKEN_PATTERN, (_line, indent: string, id: string) => {
     const frameId = Number(id);
@@ -547,7 +600,9 @@ async function observePage(input: TabTarget): Promise<PageSnapshot> {
 
   await chrome.storage.session.set({ [`${SNAPSHOT_KEY_PREFIX}${tab.id}`]: { snapshotId, tabId: tab.id, frames } satisfies StoredSnapshot });
 
-  const header = `- page ${JSON.stringify(main.title ?? tab.title ?? "")} → ${main.url ?? tab.url ?? ""}`;
+  const headerLines = [`- page ${JSON.stringify(main.title ?? tab.title ?? "")} → ${main.url ?? tab.url ?? ""}`];
+  if (canvasNote) headerLines.push(`- note: ${canvasNote}`);
+  const header = headerLines.join("\n");
   text = text ? `${header}\n${text}` : header;
   const truncated = text.length > MAX_SNAPSHOT_LENGTH;
   if (truncated) text = `${text.slice(0, MAX_SNAPSHOT_LENGTH)}\n- text: (snapshot truncated)`;

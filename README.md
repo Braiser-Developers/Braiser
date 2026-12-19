@@ -166,13 +166,13 @@ npm run cli -- observe [tabId]   # dom、markdown 等同理；不写 tabId 时�
 - `browser.close_tab`：关闭指定 tab，返回剩下的页面。工具说明提示 Agent：任务做完就关掉自己开的页面，除非你还要看、还要接着操作，或者后面的步骤要用（[D-0034]）。
 - `browser.show_tab`：把指定 tab 和它的窗口切到前台给你看；读页面、操作都不需要它。
 - `browser.download`：通过 Chrome 原生下载管理器下载 URL 到默认下载目录；相对 URL 基于 tabId 指定的页面解析，可选传入默认目录下的文件名。
-- `browser.observe`：返回 tabId 指定页面的缩进大纲（角色、名称、全部文字、表单当前值和状态），可操作元素带编号，iframe 内编号带 `F1` 前缀。格式见 [页面观察与操作](docs/observe_act.md)。
+- `browser.observe`：返回 tabId 指定页面的缩进大纲（角色、名称、全部文字、表单当前值和状态），可操作元素带编号，iframe 内编号带 `F1` 前缀；页面有可见 canvas 时会加一行 `- note:` 说明（[D-0038]）。格式见 [页面观察与操作](docs/observe_act.md)。
 - `browser.act`：根据 `snapshotId` 和 `elementId` 执行受控页面动作；快照记着是哪个页面，每个页面各留一份最新快照。
 - `browser.activate_page`：给指定页面一次真实用户激活（按一下无默认动作的 F13），等临时激活过期（约 5 秒）后返回；用于 Chrome 自动填的密码等需要真实用户输入的页面（[D-0037]）。普通点击不变；目前只在本地模式可用。
 - `browser.upload`：把本地绝对路径指向的普通文件设置到 observe 快照中的 `<input type="file">`；文件选入后立即返回，不等待网页完成上传或处理。
 - `debug.inject_js`：仅用于调试，向目标页面 MAIN world 注入 JavaScript，并返回 JSON 可序列化结果；页面阻止注入时返回错误。
 - `debug.cdp_command`：仅用于调试，向目标 tab 发送 Chrome DevTools Protocol 命令，并返回 JSON 可序列化结果。
-- `page.extract_readable_text`：抽取目标页面运行时 DOM（包括可达 iframe 的正文，追加在末尾），并复用 Markdown pipeline，在返回对象的 `text` 字段中提供 Markdown。
+- `page.extract_readable_text`：抽取目标页面运行时 DOM（包括可达 iframe 的正文，追加在末尾），并复用 Markdown pipeline，在返回对象的 `text` 字段中提供 Markdown；页面有可见 canvas 时开头会加一条提示（[D-0038]）。
 - `page.save_page`：抽取目标页面并保存为 Markdown。
 
 保存的页面写入：

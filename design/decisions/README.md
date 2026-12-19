@@ -121,3 +121,4 @@ D-0001 到 D-0035 里保留下来的决策是从旧模板迁移过来的。
 | [D-0034](D-0034-close-tabs-when-done.md) | 工具说明提示 Agent 任务做完就关掉自己开的标签页 | implemented | 随便选的 |
 | [D-0035](D-0035-connect-from-background.md) | 去掉 Bridge 页，扩展的后台进程自己连 daemon | implemented | 正常选定 |
 | [D-0037](D-0037-activate-page.md) | 页面激活用独立 browser.activate_page，真实按 F13 并等临时激活过期 | implemented | 正常选定 |
+| [D-0038](D-0038-canvas-note.md) | 有可见 canvas 时在输出里加摘要提示 | implemented | 正常选定 |

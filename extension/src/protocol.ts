@@ -123,6 +123,24 @@ export interface BrowserUploadResult {
   shouldObserveAgain: boolean;
 }
 
+export interface CanvasLargest {
+  width: number;
+  height: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  /** aria-label or title of the canvas, if it has one. */
+  label?: string;
+  labelSource?: "aria-label" | "title";
+  /** Set when the canvas is in an iframe rather than the main document. */
+  frameTitle?: string;
+}
+
+export interface CanvasSummary {
+  count: number;
+  largest?: CanvasLargest;
+  domTextLength: number;
+}
+
 export interface ReadablePage {
   title: string;
   url: string;
@@ -130,6 +148,8 @@ export interface ReadablePage {
   /** Masked body innerHTML, used when this document is an iframe merged into another page. */
   bodyHtml?: string;
   text: string;
+  /** Visible canvases found in this page (and its reachable iframes, once merged). */
+  canvas?: CanvasSummary;
 }
 
 export interface PageSnapshot {
@@ -153,6 +173,7 @@ export interface FrameSnapshotResult {
   elementCount: number;
   title: string;
   url: string;
+  canvas?: CanvasSummary;
 }
 
 export interface ContentInventory {

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ReadablePage } from "./protocol.js";
+import type { CanvasSummary, ReadablePage } from "./protocol.js";
 
 interface ProcessResult {
   code: number | null;
@@ -15,6 +15,29 @@ export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.
 export const DOWNLOADS_DIR = path.resolve(PROJECT_ROOT, "downloads");
 const MARKDOWN_VENV_DIR = path.join(PROJECT_ROOT, ".venv-markdown");
 
+export function canvasNote(summary: CanvasSummary | undefined): string | undefined {
+  if (!summary || summary.count <= 0) return undefined;
+  const plural = summary.count === 1 ? "canvas" : "canvases";
+  let text = `${summary.count} visible ${plural}`;
+  const largest = summary.largest;
+  if (largest) {
+    const ratio = largest.viewportWidth > 0 && largest.viewportHeight > 0
+      ? (largest.width * largest.height) / (largest.viewportWidth * largest.viewportHeight)
+      : 0;
+    const percent = ratio >= 1
+      ? "larger than the viewport"
+      : ratio < 0.01
+        ? "less than 1% of the viewport"
+        : `about ${Math.round(ratio * 100)}% of the viewport`;
+    let detail = `${largest.width}×${largest.height} (${percent}`;
+    if (largest.label) detail += `; ${largest.labelSource ?? "label"} ${JSON.stringify(largest.label)}`;
+    if (largest.frameTitle) detail += `; in iframe ${JSON.stringify(largest.frameTitle.slice(0, 80))}`;
+    detail += ")";
+    text += `; largest ${detail}`;
+  }
+  return `${text}. Text drawn on a canvas is not included in this result. Visible DOM text: about ${summary.domTextLength.toLocaleString("en-US")} characters.`;
+}
+
 export async function readablePageToMarkdown(page: ReadablePage): Promise<string> {
   const paths = markdownTempPaths(page);
 
@@ -24,7 +47,9 @@ export async function readablePageToMarkdown(page: ReadablePage): Promise<string
   try {
     await preprocessHtmlForMarkdown(paths.inputHtmlPath, paths.preprocessedHtmlPath);
     await convertHtmlToMarkdown(paths.preprocessedHtmlPath, paths.markdownPath);
-    return readFile(paths.markdownPath, "utf8");
+    const markdown = await readFile(paths.markdownPath, "utf8");
+    const note = canvasNote(page.canvas);
+    return note ? `> **Braiser note:** ${note}\n\n${markdown}` : markdown;
   } finally {
     await Promise.all([
       rm(paths.inputHtmlPath, { force: true }),
@@ -47,6 +72,11 @@ export async function writeRuntimeDomMarkdown(page: ReadablePage): Promise<strin
   try {
     await preprocessHtmlForMarkdown(inputHtmlPath, preprocessedHtmlPath);
     await convertHtmlToMarkdown(preprocessedHtmlPath, markdownPath);
+    const note = canvasNote(page.canvas);
+    if (note) {
+      const markdown = await readFile(markdownPath, "utf8");
+      await writeFile(markdownPath, `> **Braiser note:** ${note}\n\n${markdown}`, "utf8");
+    }
   } finally {
     await Promise.all([
       rm(inputHtmlPath, { force: true }),

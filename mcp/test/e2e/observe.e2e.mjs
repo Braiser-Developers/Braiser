@@ -110,7 +110,14 @@ const pages = {
   '/sandbox.html': `<!doctype html><html><head><title>Sandbox page</title></head><body>
     <p>MAIN-42</p><iframe sandbox="allow-scripts" src="/frame-sandbox.html" title="Sandboxed frame"></iframe></body></html>`,
   '/frame-sandbox.html': `<!doctype html><html><head><title>Sandboxed frame</title></head><body>
-    <p>SANDBOX-IFRAME-42</p><p>Code block text CODE-42</p></body></html>`
+    <p>SANDBOX-IFRAME-42</p><p>Code block text CODE-42</p></body></html>`,
+  // events/2026-12-20-tencent-docs-feedback: any visible canvas gets a note; hidden canvases do not count.
+  '/canvas.html': `<!doctype html><html><head><title>Canvas page</title></head><body>
+    <p>Some visible DOM text TEXT-42</p>
+    <canvas width="300" height="150" aria-label="Document body" style="width:300px;height:150px"></canvas>
+    <canvas width="16" height="16" style="width:16px;height:16px"></canvas>
+    <canvas width="500" height="500" style="display:none"></canvas>
+    <script>document.querySelector('canvas').getContext('2d').fillRect(0, 0, 10, 10);</script></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
 const slowPaths = new Set(['/slow.html']);
@@ -544,4 +551,22 @@ test('page.extract_readable_text includes iframe content that observe can read',
   assert.ok(page.html.includes('SANDBOX-IFRAME-42'), page.html);
   assert.ok(page.text.includes('SANDBOX-IFRAME-42'), page.text);
   assert.ok(page.html.includes('CODE-42'), page.html);
+});
+
+
+test('canvas content hint appears in observe and page.extract_readable_text', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/canvas.html` });
+  const snapshot = await bridge.request('browser.observe', { tabId });
+  t.diagnostic(`\n${snapshot.text}`);
+  assert.match(snapshot.text, /- note: 2 visible canvases; largest 300×150 \(about \d+% of the viewport; aria-label "Document body"\)\./);
+  assert.match(snapshot.text, /Text drawn on a canvas is not included in this snapshot\./);
+  assert.match(snapshot.text, /Visible DOM text: about \d+ characters\./);
+
+  const page = await bridge.request('page.extract_readable_text', { tabId });
+  assert.equal(page.canvas?.count, 2);
+  assert.equal(page.canvas?.largest?.width, 300);
+  assert.equal(page.canvas?.largest?.height, 150);
+  assert.equal(page.canvas?.largest?.label, 'Document body');
+  assert.ok(page.canvas?.domTextLength > 0);
 });

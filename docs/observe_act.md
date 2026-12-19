@@ -51,6 +51,7 @@
 - 无名元素的提示（D-0027）：可操作、没有名字也没有文字的元素，在编号后写 `hint="addCart"`，取自它和里面前 20 个元素的 id、class 中像单词的片段（去掉纯数字和字母数字混杂的哈希），最多 5 个。
 - 长网址（D-0029）：显示出来超过 200 字符的网址只保留域名、路径和查询参数的前 100 个字符，后面写 `…(+N)`；`=E12` 仍按完整网址判断。动作结果里的网址不截短。
 - 整份快照超过 30 万字符时截断，`meta.truncated` 为 true。
+- 页面有可见 canvas 时，`- page ...` 头后面会多一行 `- note: ...`：可见 canvas 数量、最大的宽高和占视口比例、`aria-label`/`title`、DOM 可见文字量；画在 canvas 上的文字不在快照里（D-0038）。
 
 ## browser.act
 
@@ -95,7 +96,7 @@
 
 ## page.extract_readable_text
 
-读所有可达的 frame：content script 返回主 frame 的完整 HTML 和各 iframe 的 `body`；iframe 内容以 `<section data-braizer-frame="frameId"><h2>iframe 标题</h2>...</section>` 追加在主文档 `</body>` 前（按 frameId 排序，不插回原 iframe 位置）；读不到的 frame 写 `[Braiser could not read iframe content]`。主 frame 和 iframe 里密码框的值都替换为 `[MASKED]`。MCP 所在主机把合并后的 HTML 按 [Markdown 协议](markdown_pipeline.md) 转成 Markdown，不截断，没有元素编号。
+读所有可达的 frame：content script 返回主 frame 的完整 HTML 和各 iframe 的 `body`；iframe 内容以 `<section data-braizer-frame="frameId"><h2>iframe 标题</h2>...</section>` 追加在主文档 `</body>` 前（按 frameId 排序，不插回原 iframe 位置）；读不到的 frame 写 `[Braiser could not read iframe content]`。主 frame 和 iframe 里密码框的值都替换为 `[MASKED]`。MCP 所在主机把合并后的 HTML 按 [Markdown 协议](markdown_pipeline.md) 转成 Markdown，不截断，没有元素编号。页面有可见 canvas 时，Markdown 开头会加一行 `> **Braiser note:** ...`（可见 canvas 数量、最大的尺寸和视口占比、DOM 可见文字量；不读 canvas 内容，D-0038）。
 
 ## 当前局限
 

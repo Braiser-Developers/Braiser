@@ -2,9 +2,9 @@
 
 - 日期：2026-12-20
 - 参与：作者，维护者（OpenCode）
-- 状态：进行中
+- 状态：已结束
 - 为什么谈：腾讯文档（canvas 渲染）用 `page.extract_readable_text` 和 `browser.observe` 都读不到正文；作者要做提示，要求用通用启发式，不判断 canvas 里到底有多少内容；讨论具体怎么做。
-- 结论去了哪：待定
+- 结论去了哪：[D-0038](../decisions/D-0038-canvas-note.md)
 
 ## 讨论
 
@@ -17,3 +17,11 @@
 - 输出位置：`page.extract_readable_text` 在 Markdown `text` 开头加一条 note（可选再加结构化的 warning 字段）；`browser.observe` 在快照开头加一行 note，或放进 `meta`。
 - 范围：main frame 和能到达的 iframe 都统计；读不到的 frame 单独说明。
 - 待作者定的：只在读正文加还是 observe 也加；inline 文本 vs 结构化字段；是否按尺寸阈值过滤；要带哪些信息。
+
+**作者**：可以，基本上跟我想的是差不多的。唯一的问题，canvas 数量太多的时候你打算怎么样？在这段 note 里显示 20 个 canvas 的信息显然是不合理的。你有什么想法吗？
+
+**agent**：不逐个列；始终只放一行摘要：可见 canvas 总数、最大的那个的宽高/视口占比/aria-label 或 title、DOM 可见文字量；canvas 多时长度基本不变。可选再加“前 2 个最大的”，其余只算数量；建议第一版只带最大的一个。
+
+**作者**：可以，够了。就这样实现吧。然后 OCR 功能暂时不做。
+
+**定了**：[D-0038](../decisions/D-0038-canvas-note.md)；实现和验证见 [事件 2026-12-20](../../events/2026-12-20-tencent-docs-feedback/README.md)。

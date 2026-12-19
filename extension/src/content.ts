@@ -11,6 +11,8 @@ import type {
   ContentInventory,
   ContentObserveInput,
   ContentRequest,
+  CanvasLargest,
+  CanvasSummary,
   FrameSnapshotResult,
   ReadablePage
 } from "./protocol";
@@ -87,7 +89,55 @@ function extractReadablePage(): ReadablePage {
     url: location.href,
     html: htmlWithoutSecrets(),
     bodyHtml: bodyWithoutSecrets(),
-    text: document.body?.innerText ?? ""
+    text: document.body?.innerText ?? "",
+    canvas: canvasSummary()
+  };
+}
+
+// events/2026-12-20-tencent-docs-feedback: any visible canvas is enough to warn that canvas content was not read.
+function visibleCanvases(): HTMLCanvasElement[] {
+  const found: HTMLCanvasElement[] = [];
+  const visit = (root: Document | ShadowRoot) => {
+    for (const element of Array.from(root.querySelectorAll("*"))) {
+      if (element instanceof HTMLCanvasElement) {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        if (rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0) {
+          found.push(element);
+        }
+      }
+      if (element.shadowRoot) visit(element.shadowRoot);
+    }
+  };
+  visit(document);
+  return found;
+}
+
+function canvasSummary(): CanvasSummary | undefined {
+  const canvases = visibleCanvases();
+  if (!canvases.length) return undefined;
+  let largest: CanvasLargest | undefined;
+  let largestArea = -1;
+  for (const canvas of canvases) {
+    const rect = canvas.getBoundingClientRect();
+    const area = rect.width * rect.height;
+    if (area <= largestArea) continue;
+    largestArea = area;
+    const ariaLabel = canvas.getAttribute("aria-label")?.trim();
+    const title = canvas.getAttribute("title")?.trim();
+    const label = ariaLabel || title;
+    largest = {
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      ...(label ? { label: label.slice(0, 80), labelSource: ariaLabel ? "aria-label" as const : "title" as const } : {})
+    };
+  }
+  return {
+    count: canvases.length,
+    largest,
+    domTextLength: (document.body?.innerText ?? "").trim().length
   };
 }
 
@@ -121,7 +171,7 @@ async function observeFrame(input: ContentObserveInput): Promise<FrameSnapshotRe
   const snapshot = await buildFrameSnapshot(input.idPrefix);
   state.snapshotId = input.snapshotId;
   state.registry = snapshot.registry;
-  return { text: snapshot.text, elementCount: snapshot.elementCount, title: document.title, url: location.href };
+  return { text: snapshot.text, elementCount: snapshot.elementCount, title: document.title, url: location.href, canvas: canvasSummary() };
 }
 
 function inventory(input: { snapshotId?: string } | undefined): ContentInventory {
