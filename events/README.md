@@ -47,3 +47,4 @@
 | [2026-12-19-extract-iframe-content](2026-12-19-extract-iframe-content/README.md) | page.extract_readable_text 读不到 iframe 正文 | 已结束 |
 | [2026-12-20-tencent-docs-feedback](2026-12-20-tencent-docs-feedback/README.md) | 腾讯文档（canvas）读不到正文、act 没有按键动作、可点图标没有 id | 已结束 |
 | [2026-12-20-sync-remote-copy](2026-12-20-sync-remote-copy/README.md) | 把 0.8.0 同步到远程服务器上的 Braiser 副本 | 已结束 |
+| [2026-12-21-toggle-checkboxes](2026-12-21-toggle-checkboxes/README.md) | act toggle 在勾选框上只改了显示，页面状态没变 | 已结束 |

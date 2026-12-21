@@ -64,7 +64,7 @@
 | `click` | 先派发 `mousedown`、`mouseup`，再调用 `HTMLElement.click()`；新标签页见下 |
 | `input-text` | input/textarea 设置 `value`，contenteditable 设置 `textContent`；`clearFirst` 默认 true；随后派发 `input` 和 `change` |
 | `select-option` | 按选项的值或显示文字选择，派发 `input` 和 `change` |
-| `toggle` | checkbox/radio 设置 `checked`（不传则取反）并派发事件；其他元素同 `click` |
+| `toggle` | checkbox/radio 像用户点击一样走 `click`（`mousedown`/`mouseup`/`click`）；传 `checked` 时只在当前状态不同时点；点完状态没变会报错；radio 的 `checked: false` 直接取消选中；其他元素同 `click` |
 | `focus` | `focus()` |
 | `scroll-into-view` | `scrollIntoView({ block: "center", inline: "center" })` |
 

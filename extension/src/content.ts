@@ -272,8 +272,20 @@ function selectOption(element: Element, value: string): void {
 
 function toggleElement(element: Element, checked: boolean | undefined): void {
   if (element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type)) {
-    element.checked = checked ?? !element.checked;
-    dispatchInputEvents(element);
+    const initial = element.checked;
+    const desired = checked ?? !initial;
+    if (initial === desired) return;
+    // events/2026-12-21-toggle-checkboxes: act like a user click so page frameworks see the click
+    // and change events they listen for; setting checked alone changes only the DOM property.
+    if (element.type === "radio" && checked === false) {
+      element.checked = false;
+      dispatchInputEvents(element);
+      return;
+    }
+    clickElement(element);
+    if (element.checked !== desired) {
+      throw new Error("The checkbox did not change state; the page may have prevented the click.");
+    }
     return;
   }
   clickElement(element as HTMLElement);

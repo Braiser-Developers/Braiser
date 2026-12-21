@@ -129,6 +129,15 @@ const pages = {
       addEventListener('keyup', event => {
         window.__keys.push({ type: 'keyup', key: event.key, code: event.code, ctrl: event.ctrlKey, trusted: event.isTrusted });
       });
+    </script></body></html>`,
+  '/checkbox.html': `<!doctype html><html><head><title>Checkbox</title></head><body>
+    <label><input id="cb" type="checkbox" checked> Newsletters</label>
+    <div id="out">CHECKED-42</div>
+    <script>
+      const cb = document.getElementById('cb');
+      cb.addEventListener('click', () => {
+        document.getElementById('out').textContent = cb.checked ? 'CHECKED-42' : 'UNCHECKED-42';
+      });
     </script></body></html>`
 };
 // D-0022: answered after a delay, so a caller that does not wait still sees the previous page.
@@ -596,4 +605,17 @@ test('browser.press_key sends a trusted key with modifiers to the page', async t
   assert.ok(seen.some(key => key.type === 'keyup' && key.key === '`' && key.code === 'Backquote' && key.ctrl === true && key.trusted === true), JSON.stringify(seen));
   const snapshot = await bridge.request('browser.observe', { tabId });
   assert.match(snapshot.text, /SHORTCUT-42/);
+});
+
+
+test('act toggle clicks checkboxes so page click handlers run and update the page', async t => {
+  const { bridge, origin } = await setup(t);
+  const { tabId } = await bridge.request('browser.create_tab', { url: `${origin}/checkbox.html` });
+  const before = await bridge.request('browser.observe', { tabId });
+  const elementId = idOf(before.text, /checkbox "Newsletters" \[checked\] \[(E\d+)\]/);
+  const result = await bridge.request('browser.act', { snapshotId: before.snapshotId, elementId, action: 'toggle' });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const after = await bridge.request('browser.observe', { tabId });
+  assert.ok(!after.text.includes('[checked]'), after.text);
+  assert.match(after.text, /UNCHECKED-42/);
 });
